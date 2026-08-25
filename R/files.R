@@ -548,14 +548,15 @@ read_sfl_tsv <- function(path) {
 #' @param db SQLite3 database file path.
 #' @param refracs Dataframe of per-population refractive indices. If NULL, will
 #'   read the table from this package.
+#' @param calib Calibration data. If NULL, will read the table from this package.
 #' @return A cleaned stat table with corrected refractive index
 #' @export
-get_clean_stat_table <- function(db, refracs=NULL) {
+get_clean_stat_table <- function(db, refracs=NULL, calib=NULL) {
 
   cruisename <- get_cruise(db)
   print(cruisename)
   stat <- tibble::as_tibble(get_stat_table(db))
-  stat <- stat_calibration(stat, cruisename)
+  stat <- stat_calibration(stat, cruisename, calib=calib)
 
   ### Select the appropriate refractive index for each population
   if (is.null(refracs)) {
