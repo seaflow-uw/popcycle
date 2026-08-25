@@ -23,7 +23,6 @@ Imports:
     viridis,
     tidyverse
 Suggests:
-    pryr,
     microbenchmark,
     plotrix,
     ggpubr,
