@@ -30,8 +30,8 @@ if (!requireNamespace("BiocManager", quietly=TRUE)) {
 # when only using devtools::install to install bioconductor deps.
 if (deps_only) {
   BiocManager::install(c("flowCore", "flowDensity"), update = FALSE, ask = FALSE)
-  devtools::install_deps(dependencies=TRUE, upgrade="never", Ncpus=ncpus)
+  devtools::install_deps(dependencies=TRUE, upgrade=FALSE)
 } else {
   BiocManager::install(c("flowCore", "flowDensity"), update = FALSE, ask = FALSE)
-  devtools::install(dependencies=TRUE, upgrade="never", Ncpus=ncpus)
+  devtools::install(dependencies=TRUE, upgrade=FALSE)
 }
