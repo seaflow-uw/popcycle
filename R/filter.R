@@ -546,6 +546,7 @@ create_filter_params <- function(inst, fsc, d1, d2, min_d1, min_d2,
     # Small particles
     offset.small.D1 <- min.D1
     offset.small.D2 <- min.D2
+    # Small particle filtering slope, after adjusting y-intercept by min.D1 or min.D2
     notch.small.D1 <- round((beads.D1[i]-min.D1)/beads.fsc.small[i],3)
     notch.small.D2 <- round((beads.D2[i]-min.D2)/beads.fsc.small[i],3)
 
