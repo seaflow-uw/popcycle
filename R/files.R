@@ -549,9 +549,10 @@ read_sfl_tsv <- function(path) {
 #' @param refracs Dataframe of per-population refractive indices. If NULL, will
 #'   read the table from this package.
 #' @param calib Calibration data. If NULL, will read the table from this package.
+#' @param all_pops Whether to include all populations in the output.
 #' @return A cleaned stat table with corrected refractive index
 #' @export
-get_clean_stat_table <- function(db, refracs=NULL, calib=NULL) {
+get_clean_stat_table <- function(db, refracs=NULL, calib=NULL, all_pops=FALSE) {
 
   cruisename <- get_cruise(db)
   print(cruisename)
@@ -572,7 +573,13 @@ get_clean_stat_table <- function(db, refracs=NULL, calib=NULL) {
   # select the appropriate data
   clean <- tibble::tibble()
 
-  for(phyto in c("prochloro","synecho","picoeuk","croco")){
+  if (all_pops) {
+    phyto_list <- c("prochloro", "synecho", "picoeuk", "croco", "unknown", "beads")
+  } else {
+    phyto_list <- c("prochloro", "synecho", "picoeuk", "croco")
+  }
+
+  for (phyto in phyto_list){
     n <- refracs[phyto]
 
     p <- stat %>%
