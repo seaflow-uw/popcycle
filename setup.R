@@ -16,6 +16,11 @@ if (is.na(deps_only)) {
 print(paste("Ncpus =", ncpus))
 print(paste("Only install dependencies =", deps_only))
 
+# Install remotes
+if (!requireNamespace("remotes", quietly=TRUE)) {
+  install.packages("remotes", repos='http://cran.us.r-project.org')
+}
+
 # Install devtools
 if (!requireNamespace("devtools", quietly=TRUE)) {
   install.packages("devtools", repos='http://cran.R-project.org')

@@ -1,4 +1,4 @@
-ARG ARG_BIOC_VERSION=RELEASE_3_19
+ARG ARG_BIOC_VERSION=RELEASE_3_23
 FROM bioconductor/bioconductor_docker:$ARG_BIOC_VERSION
 
 RUN apt-get update && apt-get install -y \
@@ -17,8 +17,11 @@ RUN apt-get update && apt-get install -y \
     zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
+# Make sure the CA certificates are up to date.
+RUN apt-get update \
+    && apt-get install -y --only-upgrade ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 
-#
 WORKDIR /popcycle/
 
 # Install dependencies in its own layer
