@@ -5,13 +5,17 @@
 \title{Clean the stat table by selecting the best refractive index from the table (RefracIndices_percruise.csv),
 keep only the clean data (flag ==0 ) and remove percentile column}
 \usage{
-get_clean_stat_table(db, refracs = NULL)
+get_clean_stat_table(db, refracs = NULL, calib = NULL, all_pops = FALSE)
 }
 \arguments{
 \item{db}{SQLite3 database file path.}
 
 \item{refracs}{Dataframe of per-population refractive indices. If NULL, will
 read the table from this package.}
+
+\item{calib}{Calibration data. If NULL, will read the table from this package.}
+
+\item{all_pops}{Whether to include all populations in the output.}
 }
 \value{
 A cleaned stat table with corrected refractive index
