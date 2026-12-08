@@ -122,28 +122,195 @@ eval_polynomial <- function(coefs, x) {
   return(y)
 }
 
-#' Calibrate abundance based on Influx data
+# Populations covered by the abundance calibration
+ABUNDANCE_CALIB_POPS <- c("prochloro", "synecho", "picoeuk")
+
+# OPP filtering quantile the abundance calibration was derived for, used by
+# default for curated products (get_clean_stat_table(), csv_convert(), grid.R)
+ABUNDANCE_CALIB_QUANTILE <- 2.5
+
+# Largest difference (log10) between the cruise-median OPP/EVT ratio of the data
+# and the one the calibration table was derived from before warning
+ABUNDANCE_CALIB_OE_TOLERANCE <- 0.1
+
+#' Abundance calibration factors for one cruise
+#'
+#' Resolves, for each of prochloro, synecho and picoeuk, the factor \code{a}
+#' and the OPP/EVT exponent \code{b} of the Influx-free abundance correction
+#' (https://github.com/seaflow-uw/seaflow-virtualcore, 2.Abundance_calibration):
+#'
+#' \deqn{abundance^* = a \cdot \frac{n}{V \cdot r_c} \cdot (r_f / r_c)^{-b}}
+#'
+#' where \eqn{n} is the cell count of a file, \eqn{V} the analysed volume,
+#' \eqn{r_f} the file OPP/EVT ratio and \eqn{r_c} the cruise-median OPP/EVT ratio.
+#'
+#' \code{a} comes from the calibration table when the cruise is in it.
+#' Otherwise it is predicted from the cruise-median OPP/EVT ratio with the
+#' cruise-level model (\code{a = 10^-B}, \code{B = intercept + slope * log10(r_c)},
+#' log10(r_c) clamped to the fitted range), plus the HOT laser deficit for
+#' Prochlorococcus on HOT cruises of the laser period. \code{b} depends on
+#' population and instrument (0 for instruments not in the exponent table).
+#'
+#' The factors were derived for OPP filtering with the time-varying
+#' (7-h smoothed) bead location and quantile 2.5.
+#'
+#' @param cruisename Cruise name.
+#' @param inst Instrument serial. If NULL, read from the calibration table.
+#' @param opp_evt_ratio Cruise-median OPP/EVT ratio of the data. Needed for
+#'   cruises not in the calibration table; for cruises in the table it is only
+#'   compared with the ratio the table was derived from.
+#' @param calib Calibration table. If NULL, read with read_calib_csv().
+#' @param exponents OPP/EVT exponent table. If NULL, read with read_opp_evt_exponent_csv().
+#' @param model Cruise-level model table. If NULL, read with read_calib_model_csv().
+#' @param hot_laser HOT laser table. If NULL, read with read_hot_laser_csv().
+#' @return A tibble with columns pop, a, b and source ("table" or "model"),
+#'   one row per population that could be calibrated.
+#' @export
+get_abundance_calibration <- function(cruisename, inst = NULL, opp_evt_ratio = NULL, calib = NULL,
+                                      exponents = NULL, model = NULL, hot_laser = NULL) {
+  if (is.null(calib)) calib <- read_calib_csv()
+  if (is.null(exponents)) exponents <- read_opp_evt_exponent_csv()
+  if (is.null(model)) model <- read_calib_model_csv()
+  if (is.null(hot_laser)) hot_laser <- read_hot_laser_csv()
+  if (!all(c("cruise", "pop", "a") %in% names(calib))) {
+    stop("abundance calibration table must have columns cruise, pop and a")
+  }
+
+  rows <- calib[calib$cruise == cruisename, , drop = FALSE]
+  if (is.null(inst)) {
+    inst <- unique(as.character(rows$inst))
+    if (length(inst) != 1) {
+      stop("instrument serial must be provided for ", cruisename, " (not found in the calibration table)")
+    }
+  }
+  inst <- as.character(inst)
+  if ("inst" %in% names(rows) && nrow(rows) > 0 && any(as.character(rows$inst) != inst)) {
+    warning("instrument ", inst, " differs from the calibration table entry for ", cruisename,
+            " (", paste(unique(rows$inst), collapse = ", "), ")")
+  }
+  if (!is.null(opp_evt_ratio) && !(is.finite(opp_evt_ratio) && opp_evt_ratio > 0)) {
+    stop("cruise-median OPP/EVT ratio must be a positive number")
+  }
+
+  out <- list()
+  table_oe <- NA
+  for (phyto in ABUNDANCE_CALIB_POPS) {
+    row <- rows[rows$pop == phyto, , drop = FALSE]
+    if (nrow(row) > 1) {
+      stop("more than one abundance calibration entry for ", cruisename, ", ", phyto)
+    }
+    if (nrow(row) == 1) {
+      a <- row$a
+      source <- "table"
+      if (!is.null(opp_evt_ratio) && "log10_oe_cruise" %in% names(row) && !is.na(row$log10_oe_cruise)) {
+        table_oe <- row$log10_oe_cruise
+      }
+    } else if (!is.null(opp_evt_ratio)) {
+      m <- model[model$pop == phyto, , drop = FALSE]
+      if (nrow(m) != 1) {
+        stop("no single entry for ", phyto, " in the abundance calibration model table")
+      }
+      x <- min(max(log10(opp_evt_ratio), m$log10_oe_min), m$log10_oe_max)
+      B <- m$intercept + m$slope * x
+      B <- B + hot_laser_deficit(cruisename, inst, phyto, hot_laser)
+      a <- 10^-B
+      source <- "model"
+    } else {
+      next
+    }
+    e <- exponents[exponents$pop == phyto & as.character(exponents$instrument) == inst, , drop = FALSE]
+    if (nrow(e) > 1) {
+      stop("more than one OPP/EVT exponent for ", phyto, ", instrument ", inst)
+    }
+    b <- if (nrow(e) == 1) e$b else 0
+    out[[phyto]] <- tibble::tibble(pop = phyto, a = a, b = b, source = source)
+  }
+  if (!is.na(table_oe) && abs(log10(opp_evt_ratio) - table_oe) > ABUNDANCE_CALIB_OE_TOLERANCE) {
+    warning(sprintf(
+      paste0("%s: cruise-median OPP/EVT ratio of the data (log10 %.3f) differs from the one of the ",
+             "calibration table (log10 %.3f). The data were probably filtered differently from the ",
+             "calibration (7-h smoothed bead location, quantile 2.5), and the table factors may not apply."),
+      cruisename, log10(opp_evt_ratio), table_oe
+    ))
+  }
+  if (length(out) == 0) {
+    return(tibble::tibble(pop = character(), a = numeric(), b = numeric(), source = character()))
+  }
+  return(dplyr::bind_rows(out))
+}
+
+# HOT laser deficit (log10) for a cruise not in the calibration table, 0 if none
+hot_laser_deficit <- function(cruisename, inst, phyto, hot_laser) {
+  if (!grepl("^HOT-?[0-9]+$", cruisename)) {
+    return(0)
+  }
+  hot_n <- as.integer(sub("^HOT-?", "", cruisename))
+  h <- hot_laser[hot_laser$pop == phyto & as.character(hot_laser$inst) == inst &
+                 hot_n >= hot_laser$first_hot & hot_n <= hot_laser$last_hot, , drop = FALSE]
+  if (nrow(h) == 0) {
+    return(0)
+  }
+  return(h$D[1])
+}
+
+#' Calibrate abundance in a stat table
+#'
+#' Applies the Influx-free abundance correction (see get_abundance_calibration())
+#' to prochloro, synecho and picoeuk. For each file, quantile and population:
+#'
+#' \code{abundance = a * n_count / (1000 * r_c * flow_rate * file_duration / 60) * (r_f / r_c)^-b}
+#'
+#' where \code{r_f} is the file OPP/EVT ratio and \code{r_c} the median of the
+#' per-file ratios for that quantile (as in get_stat_table()). Note that the
+#' uncalibrated Prochlorococcus abundance of get_stat_table() uses the per-file
+#' ratio; the calibrated one uses r_c with the exponent b (b close to 1 is close
+#' to per-file). \code{abundance_se} is recomputed. Other populations are not changed.
+#' The factors were derived for quantile 2.5; to calibrate only that quantile,
+#' subset the stat table first (as get_clean_stat_table() and csv_convert() do).
 #'
 #' @param stat The stat table returned from get_stat_table()
-#' @param cruisename Name of the cruise (returned from get_metadata_table()).
-#' @param calib Optional calibration calibration  dataframe of regression values (cruise=cruise.name, pop=prochloro, a=slope, b=intercept)
-#' @return the stat table witrh corrected abundancce if available
+#' @param cruisename Name of the cruise (returned from get_cruise()).
+#' @param inst Instrument serial. If NULL, read from the calibration table.
+#' @param calib Optional calibration table (see read_calib_csv()).
+#' @param exponents Optional OPP/EVT exponent table (see read_opp_evt_exponent_csv()).
+#' @param model Optional cruise-level model table (see read_calib_model_csv()).
+#' @param hot_laser Optional HOT laser table (see read_hot_laser_csv()).
+#' @return The stat table with calibrated abundance.
 #' @export
-stat_calibration <- function(stat, cruisename, calib=NULL){
+stat_calibration <- function(stat, cruisename, inst = NULL, calib = NULL, exponents = NULL,
+                             model = NULL, hot_laser = NULL) {
+  needed <- c("time", "pop", "n_count", "opp_evt_ratio", "flow_rate", "file_duration")
+  missing_cols <- setdiff(needed, names(stat))
+  if (length(missing_cols) > 0) {
+    stop("stat table is missing columns: ", paste(missing_cols, collapse = ", "))
+  }
+  if (is.null(calib)) calib <- read_calib_csv()
 
-    if (is.null(calib)) {
-        calib <- read_calib_csv()
+  quantiles <- if ("quantile" %in% names(stat)) stat$quantile else rep(NA_real_, nrow(stat))
+  for (q in unique(quantiles)) {
+    qindex <- if (is.na(q)) is.na(quantiles) else (!is.na(quantiles) & quantiles == q)
+    # one ratio per file (it is repeated for each population)
+    files <- !duplicated(stat$time[qindex])
+    ratio <- stats::median(stat$opp_evt_ratio[qindex][files], na.rm = TRUE)
+    factors <- get_abundance_calibration(
+      cruisename, inst = inst, opp_evt_ratio = ratio, calib = calib,
+      exponents = exponents, model = model, hot_laser = hot_laser
+    )
+    for (i in seq_len(nrow(factors))) {
+      f <- factors[i, ]
+      message(sprintf(
+        "Calibrated abundance for %s%s: a = %.3f (%s), b = %.3f, cruise OPP/EVT = %.5f",
+        f$pop, ifelse(is.na(q), "", paste0(" (quantile ", q, ")")), f$a, f$source, f$b, ratio
+      ))
+      id <- which(qindex & stat$pop == f$pop)
+      vc <- ratio * (stat$opp_evt_ratio[id] / ratio)^f$b
+      stat$abundance[id] <- f$a * stat$n_count[id] /
+        (1000 * vc * stat$flow_rate[id] * stat$file_duration[id] / 60)  # cells µL-1
     }
+  }
+  if (all(c("abundance_se", "flow_rate_se") %in% names(stat))) {
+    stat$abundance_se <- stat$abundance * stat$flow_rate_se / stat$flow_rate  # cells µL-1
+  }
 
-  popname <- unique(calib$pop)
-  for(phyto in popname){
-    corr <- calib %>% dplyr::filter(cruise == cruisename & pop == phyto)
-    if(nrow(corr) > 0){ 
-      print(paste("Calibrated abundance for", phyto, ": a =", corr$a))
-      id <- which(stat$pop == phyto)
-      stat[id,c("abundance")]  <- stat[id,c("abundance")] * corr$a  # cells µL-1
-    }
-  }  
-  
   return(stat)
 }

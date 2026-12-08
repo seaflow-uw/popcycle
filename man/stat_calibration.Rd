@@ -2,20 +2,48 @@
 % Please edit documentation in R/calibration.R
 \name{stat_calibration}
 \alias{stat_calibration}
-\title{Calibrate abundance based on Influx data}
+\title{Calibrate abundance in a stat table}
 \usage{
-stat_calibration(stat, cruisename, calib = NULL)
+stat_calibration(
+  stat,
+  cruisename,
+  inst = NULL,
+  calib = NULL,
+  exponents = NULL,
+  model = NULL,
+  hot_laser = NULL
+)
 }
 \arguments{
 \item{stat}{The stat table returned from get_stat_table()}
 
-\item{cruisename}{Name of the cruise (returned from get_metadata_table()).}
+\item{cruisename}{Name of the cruise (returned from get_cruise()).}
 
-\item{calib}{Optional calibration calibration  dataframe of regression values (cruise=cruise.name, pop=prochloro, a=slope, b=intercept)}
+\item{inst}{Instrument serial. If NULL, read from the calibration table.}
+
+\item{calib}{Optional calibration table (see read_calib_csv()).}
+
+\item{exponents}{Optional OPP/EVT exponent table (see read_opp_evt_exponent_csv()).}
+
+\item{model}{Optional cruise-level model table (see read_calib_model_csv()).}
+
+\item{hot_laser}{Optional HOT laser table (see read_hot_laser_csv()).}
 }
 \value{
-the stat table witrh corrected abundancce if available
+The stat table with calibrated abundance.
 }
 \description{
-Calibrate abundance based on Influx data
+Applies the Influx-free abundance correction (see get_abundance_calibration())
+to prochloro, synecho and picoeuk. For each file, quantile and population:
+}
+\details{
+\code{abundance = a * n_count / (1000 * r_c * flow_rate * file_duration / 60) * (r_f / r_c)^-b}
+
+where \code{r_f} is the file OPP/EVT ratio and \code{r_c} the median of the
+per-file ratios for that quantile (as in get_stat_table()). Note that the
+uncalibrated Prochlorococcus abundance of get_stat_table() uses the per-file
+ratio; the calibrated one uses r_c with the exponent b (b close to 1 is close
+to per-file). \code{abundance_se} is recomputed. Other populations are not changed.
+The factors were derived for quantile 2.5; to calibrate only that quantile,
+subset the stat table first (as get_clean_stat_table() and csv_convert() do).
 }

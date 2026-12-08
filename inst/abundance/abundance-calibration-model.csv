@@ -1,0 +1,4 @@
+pop,intercept,slope,log10_oe_min,log10_oe_max,rms_log10
+picoeuk,-0.563,-0.3604,-3.351,-1.814,0.257
+prochloro,0.6074,0.3034,-3.351,-1.814,0.127
+synecho,0.1721,0,-3.351,-1.814,0.172

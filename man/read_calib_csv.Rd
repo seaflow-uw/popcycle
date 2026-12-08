@@ -2,13 +2,21 @@
 % Please edit documentation in R/files.R
 \name{read_calib_csv}
 \alias{read_calib_csv}
-\title{Read Abundance calibration file}
+\title{Read abundance calibration table}
 \usage{
 read_calib_csv(path = NULL)
 }
+\arguments{
+\item{path}{Optional path to a calibration CSV file. If NULL, the installed
+file is used. It needs columns cruise, inst, pop and a; log10_oe_cruise
+(log10 cruise-median OPP/EVT ratio) is used, if present, to check the data.}
+}
 \value{
-A dataframe of regression values (cruise=cruise.name, pop=prochloro, a=slope, b=intercept)
+A dataframe with columns cruise, inst, pop, log10_oe_cruise, B_model,
+  hot_laser_D, B, a (= 10^-B), oe_outside_fitted_range, n_influx_matchups, hot_laser
 }
 \description{
-Read Abundance calibration file
+One row per cruise and population, from the Influx-free abundance calibration
+(https://github.com/seaflow-uw/seaflow-virtualcore, 2.Abundance_calibration).
+See get_abundance_calibration().
 }

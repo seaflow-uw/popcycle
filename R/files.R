@@ -452,15 +452,67 @@ read_scatter_calib_csv <- function(path=NULL) {
   return(read.csv(path, colClasses = c(instrument = "character")))
 }
 
-#' Read Abundance calibration file
+#' Read abundance calibration table
 #'
-#' @return A dataframe of regression values (cruise=cruise.name, pop=prochloro, a=slope, b=intercept)
+#' One row per cruise and population, from the Influx-free abundance calibration
+#' (https://github.com/seaflow-uw/seaflow-virtualcore, 2.Abundance_calibration).
+#' See get_abundance_calibration().
+#'
+#' @param path Optional path to a calibration CSV file. If NULL, the installed
+#'   file is used. It needs columns cruise, inst, pop and a; log10_oe_cruise
+#'   (log10 cruise-median OPP/EVT ratio) is used, if present, to check the data.
+#' @return A dataframe with columns cruise, inst, pop, log10_oe_cruise, B_model,
+#'   hot_laser_D, B, a (= 10^-B), oe_outside_fitted_range, n_influx_matchups, hot_laser
 #' @export
 read_calib_csv <- function(path=NULL) {
   if (is.null(path)) {
-    path <- system.file("abundance", paste0("abundance-calibration.csv"),package="popcycle")
+    path <- system.file("abundance", "abundance-calibration.csv", package="popcycle")
+  }
+  return(read.csv(path, colClasses = c(inst = "character")))
+}
+
+#' Read OPP/EVT exponent table of the abundance calibration
+#'
+#' @param path Optional path to a CSV file. If NULL, the installed file is used.
+#' @return A dataframe with columns pop, instrument and b
+#' @export
+read_opp_evt_exponent_csv <- function(path=NULL) {
+  if (is.null(path)) {
+    path <- system.file("abundance", "opp-evt-exponent.csv", package="popcycle")
+  }
+  return(read.csv(path, colClasses = c(instrument = "character")))
+}
+
+#' Read cruise-level model of the abundance calibration
+#'
+#' Used for cruises not in the calibration table:
+#' B = intercept + slope * log10(cruise-median OPP/EVT), with log10(OPP/EVT)
+#' clamped to [log10_oe_min, log10_oe_max]; rms_log10 is the held-out error.
+#'
+#' @param path Optional path to a CSV file. If NULL, the installed file is used.
+#' @return A dataframe with columns pop, intercept, slope, log10_oe_min,
+#'   log10_oe_max and rms_log10
+#' @export
+read_calib_model_csv <- function(path=NULL) {
+  if (is.null(path)) {
+    path <- system.file("abundance", "abundance-calibration-model.csv", package="popcycle")
   }
   return(read.csv(path))
+}
+
+#' Read HOT laser table of the abundance calibration
+#'
+#' Deficit D (log10) added to B for a population on HOT cruises first_hot to
+#' last_hot of an instrument, when the cruise is not in the calibration table.
+#'
+#' @param path Optional path to a CSV file. If NULL, the installed file is used.
+#' @return A dataframe with columns pop, inst, first_hot, last_hot and D
+#' @export
+read_hot_laser_csv <- function(path=NULL) {
+  if (is.null(path)) {
+    path <- system.file("abundance", "hot-laser.csv", package="popcycle")
+  }
+  return(read.csv(path, colClasses = c(inst = "character")))
 }
 
 #' Read table of indexes of refraction for cruise and population combinations
@@ -548,16 +600,25 @@ read_sfl_tsv <- function(path) {
 #' @param db SQLite3 database file path.
 #' @param refracs Dataframe of per-population refractive indices. If NULL, will
 #'   read the table from this package.
-#' @param calib Calibration data. If NULL, will read the table from this package.
+#' @param calib Abundance calibration table (see read_calib_csv()). If NULL,
+#'   will read the table from this package.
 #' @param all_pops Whether to include all populations in the output.
+#' @param quantile OPP filtering quantile to keep. Default 2.5, the quantile the
+#'   abundance calibration was derived for.
 #' @return A cleaned stat table with corrected refractive index
 #' @export
-get_clean_stat_table <- function(db, refracs=NULL, calib=NULL, all_pops=FALSE) {
+get_clean_stat_table <- function(db, refracs=NULL, calib=NULL, all_pops=FALSE,
+                                 quantile=ABUNDANCE_CALIB_QUANTILE) {
 
   cruisename <- get_cruise(db)
   print(cruisename)
   stat <- tibble::as_tibble(get_stat_table(db))
-  stat <- stat_calibration(stat, cruisename, calib=calib)
+  q <- as.numeric(quantile)
+  stat <- stat[stat$quantile == q, ]
+  if (nrow(stat) == 0) {
+    stop("no stat table rows for quantile ", q)
+  }
+  stat <- stat_calibration(stat, cruisename, inst=get_inst(db), calib=calib)
 
   ### Select the appropriate refractive index for each population
   if (is.null(refracs)) {
@@ -583,7 +644,7 @@ get_clean_stat_table <- function(db, refracs=NULL, calib=NULL, all_pops=FALSE) {
     n <- refracs[phyto]
 
     p <- stat %>%
-          dplyr::filter(flag == 0, quantile == 50, pop == phyto) %>%
+          dplyr::filter(flag == 0, pop == phyto) %>%
           dplyr::select(time,lat,lon, pop, abundance, contains(c(paste0(n,"_med"),paste0(n,"_mean")))) %>%
           dplyr::rename(diam = contains(paste0("diam_",n,"_med")), Qc = contains(paste0("Qc_",n,"_med"))) %>%
           dplyr::mutate(biomass = abundance * Qc) %>%

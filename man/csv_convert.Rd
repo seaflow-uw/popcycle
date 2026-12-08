@@ -4,7 +4,14 @@
 \alias{csv_convert}
 \title{Convert data from sqlite3 database into a csv file of curated SeaFlow data for a cruise, along with metadata files.}
 \usage{
-csv_convert(db, meta, path, cruisename, version)
+csv_convert(
+  db,
+  meta,
+  path,
+  cruisename,
+  version,
+  quantile = ABUNDANCE_CALIB_QUANTILE
+)
 }
 \arguments{
 \item{db}{SQLite3 database file path.}
@@ -14,6 +21,9 @@ csv_convert(db, meta, path, cruisename, version)
 \item{path}{Path to save the file.}
 
 \item{version}{Version of the dataset.}
+
+\item{quantile}{OPP filtering quantile to export. Default 2.5, the quantile
+the abundance calibration was derived for.}
 }
 \value{
 None

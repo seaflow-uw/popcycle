@@ -4,7 +4,12 @@
 \alias{create_volume_table}
 \title{Create a tibble of volumes that can be used to calculate SeaFlow abundances}
 \usage{
-create_volume_table(meta, time_expr = "1 hour", median_opp_evt_ratio = NULL)
+create_volume_table(
+  meta,
+  time_expr = "1 hour",
+  median_opp_evt_ratio = NULL,
+  exponents = NULL
+)
 }
 \arguments{
 \item{meta}{Metadata dataframe created by create_meta()}
@@ -14,6 +19,11 @@ before calculating volumes. If NULL volumes are returned at their original time
 resolution.}
 
 \item{median_opp_evt_ratio}{Fixed ratio to use.}
+
+\item{exponents}{Optional named numeric vector of OPP/EVT exponents b by
+population (e.g. from get_abundance_calibration()). For each population a
+column \code{volume_virtualcore_<pop>} = volume * r_c * (r_f / r_c)^b is added,
+where r_f is the per-file and r_c the cruise-median (or fixed) OPP/EVT ratio.}
 }
 \value{
 A tibble of sample and virtual core volumes.

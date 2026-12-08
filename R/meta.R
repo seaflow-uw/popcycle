@@ -6,6 +6,8 @@ description <- paste("The data set consists of flow cytometry-based cell abundan
 #' @param meta metadata containing cruise ID (provided by googlesheet "SeaFlow log instrument")
 #' @param path Path to save the file.
 #' @param version Version of the dataset.
+#' @param quantile OPP filtering quantile to export. Default 2.5, the quantile
+#'   the abundance calibration was derived for.
 #' @return None
 #' @examples
 #' \dontrun{
@@ -14,7 +16,7 @@ description <- paste("The data set consists of flow cytometry-based cell abundan
 #' csv_convert(db,meta, path)
 #' }
 #' @export
-csv_convert <- function(db, meta, path, cruisename, version) {
+csv_convert <- function(db, meta, path, cruisename, version, quantile = ABUNDANCE_CALIB_QUANTILE) {
 
 
     var_short_name <- c("time", "lat", "lon",
@@ -76,7 +78,7 @@ csv_convert <- function(db, meta, path, cruisename, version) {
 
     var_comment <-  c(rep('',3),
                   rep('uncurated data broadcasted by the ship (as is)',3),
-                  'interval confidence for OPP filtration (2.5 = permissive approach; 50 = standard approach; 97.5 = conservative approach); see https://github.com/seaflow-uw/seaflow-filter for more details',
+                  paste0('interval confidence for OPP filtration (2.5 = permissive approach; 50 = standard approach; 97.5 = conservative approach); only quantile ', quantile, ' is provided, cell abundance is calibrated for quantile ', ABUNDANCE_CALIB_QUANTILE, '; see https://github.com/seaflow-uw/seaflow-filter for more details'),
                   'prochloro (Prochlorococcus) synecho (Synechococcus) picoeuk (picoeukaryote phytoplankton) beads (internal standard) croco (Crocosphaera-like particles) unknown (unclassified particles)',
                   rep('chlorophyll fluorescence (collected using a 692-40 bandpass filter)',3),
                   rep('phycoerythrin fluorescence (collected using a 572-27 bandpass filter)',3),
@@ -118,7 +120,8 @@ csv_convert <- function(db, meta, path, cruisename, version) {
 
     # data
     data <- get_stat_table(db)
-    data <- stat_calibration(data, cruise)
+    data <- data[data$quantile == as.numeric(quantile), ]
+    data <- stat_calibration(data, cruise, inst = get_inst(db))
     data <- data[,var_short_name]
     
     #readr::write_csv(data, path=paste0(path,"/SeaFlow_", official.cruise, "_",as.Date(Sys.time()),"_", version,".csv"))

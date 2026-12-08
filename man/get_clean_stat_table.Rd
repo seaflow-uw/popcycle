@@ -5,7 +5,13 @@
 \title{Clean the stat table by selecting the best refractive index from the table (RefracIndices_percruise.csv),
 keep only the clean data (flag ==0 ) and remove percentile column}
 \usage{
-get_clean_stat_table(db, refracs = NULL, calib = NULL, all_pops = FALSE)
+get_clean_stat_table(
+  db,
+  refracs = NULL,
+  calib = NULL,
+  all_pops = FALSE,
+  quantile = ABUNDANCE_CALIB_QUANTILE
+)
 }
 \arguments{
 \item{db}{SQLite3 database file path.}
@@ -13,9 +19,13 @@ get_clean_stat_table(db, refracs = NULL, calib = NULL, all_pops = FALSE)
 \item{refracs}{Dataframe of per-population refractive indices. If NULL, will
 read the table from this package.}
 
-\item{calib}{Calibration data. If NULL, will read the table from this package.}
+\item{calib}{Abundance calibration table (see read_calib_csv()). If NULL,
+will read the table from this package.}
 
 \item{all_pops}{Whether to include all populations in the output.}
+
+\item{quantile}{OPP filtering quantile to keep. Default 2.5, the quantile the
+abundance calibration was derived for.}
 }
 \value{
 A cleaned stat table with corrected refractive index

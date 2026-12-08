@@ -6,7 +6,7 @@ parser <- optparse::OptionParser(
 )
 parser <- optparse::add_option(parser, "--abund-csv",
   type = "character", default = "", metavar = "FILE",
-  help = "Optional abundane calibration CSV file"
+  help = "Optional abundance calibration table CSV file, default is the table in popcycle (inst/abundance/abundance-calibration.csv)"
 )
 parser <- optparse::add_option(parser, "--bin-count",
   type = "integer", default = 30, metavar = "N",
@@ -45,8 +45,8 @@ parser <- optparse::add_option(parser, "--processes",
   help = "Number of processes to use [default %default]",
 )
 parser <- optparse::add_option(parser, "--quantile",
-  type = "character", default = "50", metavar = "QUANTILE",
-  help = "Quantile. Choices are 2.5, 50, 97.5. [default %default]",
+  type = "character", default = "2.5", metavar = "QUANTILE",
+  help = "Quantile. Choices are 2.5, 50, 97.5. The abundance calibration was derived for 2.5. [default %default]",
 )
 parser <- optparse::add_option(parser, "--range-diam",
   type = "character", default = "0.1,37",
@@ -254,11 +254,28 @@ dated_msg("full opp/evt = ", median_opp_evt_ratio_full)
 dated_msg("no-outlier opp/evt = ", median_opp_evt_ratio)
 ratio <- median_opp_evt_ratio_full
 dated_msg("using ratio = ", ratio)
+
+# Abundance calibration: factor a from the calibration table, or from the
+# cruise-median OPP/EVT ratio for cruises not in the table, and OPP/EVT exponent b
+dated_msg("Retrieving abundance calibration file ", abund_csv)
+calib <- popcycle::get_abundance_calibration(
+  cruise_, inst = popcycle::get_inst(db), opp_evt_ratio = ratio,
+  calib = popcycle::read_calib_csv(path = abund_csv)
+)
+message(paste0(capture.output(calib), collapse="\n"))
+if (nrow(calib) == 0) {
+  dated_msg(paste0("no abundance calibration for ", cruise_))
+  calib <- NULL
+  exponents <- NULL
+} else {
+  exponents <- setNames(calib$b, calib$pop)
+}
+
 volume <- popcycle::create_volume_table(
-  meta, time_expr = NULL, median_opp_evt_ratio = ratio
+  meta, time_expr = NULL, median_opp_evt_ratio = ratio, exponents = exponents
 )
 hourly_volume <- popcycle::create_volume_table(
-  meta, time_expr = "1 hour", median_opp_evt_ratio = ratio
+  meta, time_expr = "1 hour", median_opp_evt_ratio = ratio, exponents = exponents
 )
 
 # Choose indices of refraction
@@ -277,16 +294,6 @@ if (nrow(refracs) == 0) {
 }
 if (nrow(refracs) > 1) {
   stop(paste0("refractive index table has multiple entries for ", cruise))
-}
-
-dated_msg("Retrieving influx-based abundance calibration file ", abund_csv)
-calib <- popcycle::read_calib_csv(path = abund_csv) %>%
-  dplyr::filter(cruise == cruise_)
-if (length(unique(calib$cruise)) == 0) {
-  dated_msg(paste0("calibration table has no entry for ", cruise_, ", no calibration will be applied"))
-  calib <- NULL
-} else {
-  message(paste0(capture.output(calib), collapse="\n"))
 }
 
 # Create output directory
@@ -406,7 +413,7 @@ dated_msg("Wrote stat parquet in ", deltat[["elapsed"]], " seconds")
 # Save clean stat to file
 dated_msg("Writing clean stat to file ", clean_stat_out)
 ptm <- proc.time()
-arrow::write_parquet(popcycle::get_clean_stat_table(db, refracs=refracs), clean_stat_out)
+arrow::write_parquet(popcycle::get_clean_stat_table(db, refracs=refracs, calib=popcycle::read_calib_csv(path = abund_csv), quantile=quantile_), clean_stat_out)
 deltat <- proc.time() - ptm
 dated_msg("Wrote clean stat parquet in ", deltat[["elapsed"]], " seconds")
 

@@ -249,6 +249,22 @@ test_that("Volume table creation", {
     ) %>%
     select(-c(opp_evt_ratio))
   expect_equal(volumes, want)
+
+  # Population-specific virtual core with OPP/EVT exponents b:
+  # volume * r_c * (r_f / r_c)^b, b = 0 is the cruise-median VC, b = 1 the per-file VC
+  volumes <- popcycle::create_volume_table(
+    meta, time_expr=NULL, median_opp_evt_ratio=.02, exponents=c(prochloro=1, synecho=0, picoeuk=0.5)
+  )
+  rc <- .02
+  expect_equal(volumes$volume_virtualcore_prochloro, volumes$volume_virtualcore_by_file)
+  expect_equal(volumes$volume_virtualcore_synecho, volumes$volume_virtualcore)
+  expect_equal(volumes$volume_virtualcore_picoeuk, meta$volume * rc * (meta$opp_evt_ratio / rc)^0.5)
+  hourly <- popcycle::create_volume_table(meta, median_opp_evt_ratio=.02, exponents=c(picoeuk=0.5))
+  expect_equal(names(hourly), c("date", "volume", "volume_virtualcore", "volume_virtualcore_by_file",
+                                "volume_virtualcore_picoeuk"))
+  expect_equal(hourly$volume_virtualcore_picoeuk,
+               c(sum(volumes$volume_virtualcore_picoeuk[1:2]), sum(volumes$volume_virtualcore_picoeuk[3:4])))
+  expect_error(popcycle::create_volume_table(meta, exponents=c(0.5)), "named")
 })
 
 test_that("Abundance calculation", {
@@ -293,6 +309,20 @@ test_that("Abundance calculation", {
       Qc_sum_per_uL=c(2 * 10 / 200, 20 / 375, 2 * 40 / 200, 3 * 40 / 550)
     )
   expect_equal(answers, want)
+
+  # Population-specific virtual core volumes override the default for that
+  # population (including the per-file default of prochloro)
+  volumes_pop <- volumes %>% mutate(volume_virtualcore_prochloro=c(300, 600), volume_virtualcore_synecho=c(100, 400))
+  calib <- tibble::tibble(pop=c("prochloro", "synecho"), a=c(2, 3), b=c(0.5, 0.8))
+  answers <- popcycle::add_abundance(gridded, volumes_pop, calib=calib)
+  want <- gridded %>%
+    mutate(
+      n_per_uL=c(2 * 1 / 300, 2 / 375, 2 * 3 / 300, 3 * 4 / 400),
+      Qc_sum_per_uL=c(2 * 10 / 300, 20 / 375, 2 * 40 / 300, 3 * 40 / 400)
+    )
+  expect_equal(answers, want)
+  # An exponent without the matching volume column is an error
+  expect_error(popcycle::add_abundance(gridded, volumes, calib=calib), "volume_virtualcore_prochloro")
 })
 
 test_that("Boundary point removal for two columns", {
