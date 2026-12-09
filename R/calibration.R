@@ -125,6 +125,45 @@ eval_polynomial <- function(coefs, x) {
 # Populations covered by the abundance calibration
 ABUNDANCE_CALIB_POPS <- c("prochloro", "synecho", "picoeuk")
 
+#' Default refractive index of each population for curated products
+#'
+#' Used by get_clean_stat_table() and executable_scripts/grid.R. Cyanobacteria
+#' (Prochlorococcus, Synechococcus, Crocosphaera) use "lwr" (n = 1.41) and
+#' picoeukaryotes "mid" (n = 1.38). This gives SeaFlow field carbon quotas
+#' consistent with the Influx (n = 1.38) for every population (2026-12 analysis
+#' of SeaFlow/Influx field matchups). Beads and unknown particles use "mid".
+#' The same for every cruise.
+#' @export
+REFRAC_INDEX <- c(prochloro = "lwr", synecho = "lwr", croco = "lwr",
+                  picoeuk = "mid", beads = "mid", unknown = "mid")
+
+#' Refractive index alias for each population
+#'
+#' @param refracindex Either one alias ("lwr", "mid" or "upr") applied to all
+#'   populations, or a named vector with one alias per population, such as
+#'   REFRAC_INDEX (default).
+#' @param pops Populations to return an alias for.
+#' @return Named character vector of aliases, one per population in pops.
+#' @export
+refrac_index_for_pops <- function(refracindex = REFRAC_INDEX, pops = names(REFRAC_INDEX)) {
+  refracindex <- unlist(refracindex)
+  if (length(refracindex) == 1 && is.null(names(refracindex))) {
+    refracindex <- stats::setNames(rep(refracindex, length(pops)), pops)
+  }
+  if (is.null(names(refracindex))) {
+    stop("refracindex must be one alias or a vector named by population")
+  }
+  missing_pops <- setdiff(pops, names(refracindex))
+  if (length(missing_pops) > 0) {
+    stop("no refractive index for population(s): ", paste(missing_pops, collapse = ", "))
+  }
+  out <- refracindex[pops]
+  if (!all(out %in% c("lwr", "mid", "upr"))) {
+    stop("refractive index must be lwr, mid or upr, got: ", paste(unique(out), collapse = ", "))
+  }
+  return(out)
+}
+
 # OPP filtering quantile the abundance calibration was derived for, used by
 # default for curated products (get_clean_stat_table(), csv_convert(), grid.R)
 ABUNDANCE_CALIB_QUANTILE <- 2.5
