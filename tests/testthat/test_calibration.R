@@ -26,7 +26,9 @@ test_that("Polynomial calibration table covers all instruments", {
 
 test_that("Polynomial conversion matches reference values", {
   # Reference values computed independently with R/apply_calibration.R in
-  # https://github.com/seaflow-uw/seaflow-fsc-calibration (degree-3 polynomials)
+  # https://github.com/seaflow-uw/seaflow-fsc-calibration (degree-3 polynomials).
+  # 130 includes the interim field correction (lab polynomial at s / 1.891286;
+  # s = 0.0005 is below its scatter_min and is clamped).
   s <- c(0.0005, 0.01, 0.1, 1, 5, 20)
   expected <- list(
     "740" = list(diam = c(0.3503917459, 0.6294696229, 1.138225259, 2.701711302, 6.244883811, 15.61401253),
@@ -35,8 +37,8 @@ test_that("Polynomial conversion matches reference values", {
                  Qc = c(0.005038893814, 0.02850574186, 0.1730442252, 2.445641339, 31.7733266, 521.4418941)),
     "989" = list(diam = c(0.2977282839, 0.5623410002, 1.090639355, 2.875149249, 7.327479595, 20.29174376),
                  Qc = c(0.006568030571, 0.03388275184, 0.1871529721, 2.282039402, 25.50129506, 353.0720149)),
-    "130" = list(diam = c(0.3524752144, 0.6331872484, 1.163588083, 2.830126351, 6.668042088, 16.94527396),
-                 Qc = c(0.01015245487, 0.04601848275, 0.2211777449, 2.190979687, 19.99378511, 221.7811833))
+    "130" = list(diam = c(0.3524752144, 0.5525190725, 0.9613414566, 2.135759927, 4.623739762, 10.77158898),
+                 Qc = c(0.01015245487, 0.03237690193, 0.1351461612, 1.059801674, 7.774317085, 68.90665015))
   )
   for (inst in INSTS) {
     got <- size_carbon_conversion(opp_with_scatter(s), beads_fsc = 1000, inst = inst)
@@ -65,7 +67,13 @@ test_that("Diameters and Qc are ordered, monotonic and consistent", {
     # lower refractive index -> larger cells
     expect_true(all(got$diam_lwr <= got$diam_mid))
     expect_true(all(got$diam_mid <= got$diam_upr))
-    expect_true(all(diff(got$diam_mid) > 0))
+    # increasing inside the calibrated range, flat where clamped outside it
+    calib <- read_scatter_calib_csv()
+    rng <- calib[calib$instrument == inst & calib$variable == "diameter" & calib$index == "mid",
+                 c("scatter_min", "scatter_max")]
+    inside <- s >= rng$scatter_min & s <= rng$scatter_max
+    expect_true(all(diff(got$diam_mid[inside]) > 0))
+    expect_true(all(diff(got$diam_mid) >= 0))
     # Qc = 0.261 * V^0.860 (Menden-Deuer & Lessard 2000) applied to diameter
     for (quant in c("lwr", "mid", "upr")) {
       d <- got[[paste0("diam_", quant)]]
@@ -312,8 +320,7 @@ test_that("Stat table abundance calibration", {
 test_that("Clean stat table uses quantile 2.5 by default, with calibrated abundance", {
   x <- setUp()
   db <- x$db.full.one
-  refracs <- data.frame(prochloro = "mid", synecho = "mid", picoeuk = "lwr", croco = "lwr")
-  clean <- suppressMessages(get_clean_stat_table(db, refracs = refracs))
+  clean <- suppressMessages(get_clean_stat_table(db))
   stat <- get_stat_table(db)
   stat <- stat[stat$quantile == 2.5, ]
   want <- suppressMessages(stat_calibration(stat, get_cruise(db), inst = get_inst(db)))
@@ -321,9 +328,22 @@ test_that("Clean stat table uses quantile 2.5 by default, with calibrated abunda
   got <- clean[clean$pop == "prochloro", ]
   expect_equal(got$abundance, want$abundance[match(got$time, want$time)])
   # another quantile on request
-  clean50 <- suppressMessages(get_clean_stat_table(db, refracs = refracs, quantile = 50))
+  clean50 <- suppressMessages(get_clean_stat_table(db, quantile = 50))
   expect_equal(nrow(clean50), nrow(clean))
   expect_false(isTRUE(all.equal(clean50$abundance, clean$abundance)))
-  expect_error(suppressMessages(get_clean_stat_table(db, refracs = refracs, quantile = 10)), "quantile 10")
+  expect_error(suppressMessages(get_clean_stat_table(db, quantile = 10)), "quantile 10")
+  # one refractive index for all populations: mid (n = 1.38) by default
+  want_mid <- want[match(got$time, want$time), ]
+  expect_equal(got$diam, want_mid$diam_mid_med)
+  expect_equal(got$Qc, want_mid$Qc_mid_med)
+  clean_lwr <- suppressMessages(get_clean_stat_table(db, refracindex = "lwr"))
+  got_lwr <- clean_lwr[clean_lwr$pop == "prochloro", ]
+  expect_equal(got_lwr$diam, want$diam_lwr_med[match(got_lwr$time, want$time)])
+  for (p in c("synecho", "picoeuk", "croco")) {
+    w <- stat[stat$flag == 0 & stat$pop == p, ]
+    g <- clean[clean$pop == p, ]
+    expect_equal(g$diam, w$diam_mid_med[match(g$time, w$time)])
+  }
+  expect_error(suppressMessages(get_clean_stat_table(db, refracindex = "1.41")))
   tearDown(x)
 })

@@ -9,7 +9,7 @@ Raw  data are stored every 3 minutes in a custom binary file format (RAW data) c
 The software package performs 5 key analyses:
 1. ```Filtering```: Filter raw particle data down to optimally posistioned particles (OPP).
 2. ```Gating```: Classification of phytoplankton cell populations using a mixture of manual gating and a semi-supervized clusterting algorithm.
-3. ```Light scatter conversion```: Convert light scattering of each particle to cell diameter ([fsc-size-calibration](https://github.com/seaflow-uw/fsc-size-calibration)) and carbon content ([fsc-poc-calibration](https://github.com/seaflow-uw/fsc-poc-calibration)).
+3. ```Light scatter conversion```: Convert light scattering of each particle to cell diameter and carbon content ([seaflow-fsc-calibration](https://github.com/seaflow-uw/seaflow-fsc-calibration)).
 4. ```Population data```: Perform aggregate statistics along with error propagation for the different populations.
 5. ```Abundance calibration```: Correct *Prochlorococcus*, *Synechococcus* and picoeukaryote abundances with the Influx-free calibration of the virtual core ([seaflow-virtualcore](https://github.com/seaflow-uw/seaflow-virtualcore), see [`inst/abundance`](inst/abundance)).
 

@@ -56,9 +56,9 @@ parser <- optparse::add_option(parser, "--range-fsc-pe-chl",
   type = "character", default = "1,3200",
   help = "FSC/PE/CHL grid range as two real numbers separated by a comma [default %default]"
 )
-parser <- optparse::add_option(parser, "--refrac-csv",
-  type = "character", default = "", metavar = "FILE",
-  help = "Optional per-population refractive index CSV file"
+parser <- optparse::add_option(parser, "--refrac-index",
+  type = "character", default = "mid", metavar = "INDEX",
+  help = "Refractive index of cells for all populations: mid (n = 1.38), lwr (n = 1.41) or upr (n = 1.36) [default %default]"
 )
 parser <- optparse::add_option(parser, "--volume",
   type = "integer", default = NULL, metavar = "VOLUME",
@@ -86,7 +86,7 @@ if (length(p$args) < 3) {
   quantile_ <- p$options$quantile
   range_diam_string <- p$options$range_diam
   range_fsc_pe_chl_string <- p$options$range_fsc_pe_chl
-  refrac_csv <- p$options$refrac_csv
+  refrac_index <- p$options$refrac_index
   volume <- p$options$volume
 
   # Check for file / dir paths to be read
@@ -101,8 +101,8 @@ if (length(p$args) < 3) {
   if (par_csv == "") {
     par_csv <- NULL
   }
-  if (refrac_csv == "") {
-    refrac_csv <- NULL
+  if (!(refrac_index %in% c("mid", "lwr", "upr"))) {
+    stop("--refrac-index must be mid, lwr or upr")
   }
 
   # Set up dimensions for grid
@@ -184,7 +184,7 @@ message("quantile = ", quantile_)
 message("range-diam = ", paste(range_diam, collapse=", "))
 message("range-fsc-pe-chl = ", paste(range_fsc_pe_chl, collapse=", "))
 message("calculated-range-qc = ", paste(calculated_range_qc, collapse=", "))
-message("refrac-csv = ", refrac_csv)
+message("refrac-index = ", refrac_index)
 message("volume = ", volume)
 
 # Create output file names
@@ -278,23 +278,10 @@ hourly_volume <- popcycle::create_volume_table(
   meta, time_expr = "1 hour", median_opp_evt_ratio = ratio, exponents = exponents
 )
 
-# Choose indices of refraction
-dated_msg("Reading indices of refraction CSV file ", refrac_csv)
-refracs <- popcycle::read_refraction_csv(path = refrac_csv) %>%
-  dplyr::filter(cruise == cruise_) %>%
-  select(-c(cruise))
-message(paste0(capture.output(refracs), collapse="\n"))
-refracs$cruise <- NULL
-if (nrow(refracs) == 0) {
-  dated_msg(paste0("refractive index table has no entry for ", cruise, ", using mid for Pro/Syn, lwr for Pico/Croco/Beads/Unknown"))
-  refracs <- tibble::as_tibble(data.frame(
-    prochloro = "mid", synecho = "mid", croco = "lwr", picoeuk = "lwr", beads = "lwr", unknown = "lwr"
-  ))
-  message(paste0(capture.output(refracs), collapse="\n"))
-}
-if (nrow(refracs) > 1) {
-  stop(paste0("refractive index table has multiple entries for ", cruise))
-}
+# Same refractive index for all populations
+pops_ <- c("prochloro", "synecho", "croco", "picoeuk", "beads", "unknown")
+refracs <- tibble::as_tibble(as.data.frame(setNames(as.list(rep(refrac_index, length(pops_))), pops_)))
+dated_msg("Refractive index for all populations: ", refrac_index)
 
 # Create output directory
 dir.create(dirname(out_prefix), recursive = TRUE, showWarnings = FALSE)
@@ -413,7 +400,7 @@ dated_msg("Wrote stat parquet in ", deltat[["elapsed"]], " seconds")
 # Save clean stat to file
 dated_msg("Writing clean stat to file ", clean_stat_out)
 ptm <- proc.time()
-arrow::write_parquet(popcycle::get_clean_stat_table(db, refracs=refracs, calib=popcycle::read_calib_csv(path = abund_csv), quantile=quantile_), clean_stat_out)
+arrow::write_parquet(popcycle::get_clean_stat_table(db, refracindex=refrac_index, calib=popcycle::read_calib_csv(path = abund_csv), quantile=quantile_), clean_stat_out)
 deltat <- proc.time() - ptm
 dated_msg("Wrote clean stat parquet in ", deltat[["elapsed"]], " seconds")
 

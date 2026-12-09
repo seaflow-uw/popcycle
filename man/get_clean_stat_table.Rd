@@ -2,12 +2,12 @@
 % Please edit documentation in R/files.R
 \name{get_clean_stat_table}
 \alias{get_clean_stat_table}
-\title{Clean the stat table by selecting the best refractive index from the table (RefracIndices_percruise.csv),
-keep only the clean data (flag ==0 ) and remove percentile column}
+\title{Clean the stat table: keep one refractive index for all populations, only
+the clean data (flag == 0) and one OPP filtering quantile}
 \usage{
 get_clean_stat_table(
   db,
-  refracs = NULL,
+  refracindex = "mid",
   calib = NULL,
   all_pops = FALSE,
   quantile = ABUNDANCE_CALIB_QUANTILE
@@ -16,8 +16,9 @@ get_clean_stat_table(
 \arguments{
 \item{db}{SQLite3 database file path.}
 
-\item{refracs}{Dataframe of per-population refractive indices. If NULL, will
-read the table from this package.}
+\item{refracindex}{Refractive index of cells used for diameter and Qc, for
+all populations and cruises: "mid" (n = 1.38, default), "lwr" (n = 1.41,
+smaller, more conservative cells) or "upr" (n = 1.36).}
 
 \item{calib}{Abundance calibration table (see read_calib_csv()). If NULL,
 will read the table from this package.}
@@ -28,9 +29,10 @@ will read the table from this package.}
 abundance calibration was derived for.}
 }
 \value{
-A cleaned stat table with corrected refractive index
+A cleaned stat table with columns time, lat, lon, pop, abundance,
+  diam, Qc and biomass
 }
 \description{
-Clean the stat table by selecting the best refractive index from the table (RefracIndices_percruise.csv),
-keep only the clean data (flag ==0 ) and remove percentile column
+Clean the stat table: keep one refractive index for all populations, only
+the clean data (flag == 0) and one OPP filtering quantile
 }

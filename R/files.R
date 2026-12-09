@@ -515,17 +515,6 @@ read_hot_laser_csv <- function(path=NULL) {
   return(read.csv(path, colClasses = c(inst = "character")))
 }
 
-#' Read table of indexes of refraction for cruise and population combinations
-#'
-#' @return A dataframe with columns for cruise and each population's index of refraction alias
-#' @export
-read_refraction_csv <- function(path=NULL) {
-  if (is.null(path)) {
-    path <- system.file("scatter", paste0("RefracIndices_percruise.csv"), package="popcycle")
-  }
-  return(read.csv(path))
-}
-
 #' Read table of PAR calibration values
 #'
 #' @return A dataframe with columns for cruise and PAR calibration factor
@@ -594,21 +583,24 @@ read_sfl_tsv <- function(path) {
 }
 
 
-#' Clean the stat table by selecting the best refractive index from the table (RefracIndices_percruise.csv),
-#' keep only the clean data (flag ==0 ) and remove percentile column
+#' Clean the stat table: keep one refractive index for all populations, only
+#' the clean data (flag == 0) and one OPP filtering quantile
 #'
 #' @param db SQLite3 database file path.
-#' @param refracs Dataframe of per-population refractive indices. If NULL, will
-#'   read the table from this package.
+#' @param refracindex Refractive index of cells used for diameter and Qc, for
+#'   all populations and cruises: "mid" (n = 1.38, default), "lwr" (n = 1.41,
+#'   smaller, more conservative cells) or "upr" (n = 1.36).
 #' @param calib Abundance calibration table (see read_calib_csv()). If NULL,
 #'   will read the table from this package.
 #' @param all_pops Whether to include all populations in the output.
 #' @param quantile OPP filtering quantile to keep. Default 2.5, the quantile the
 #'   abundance calibration was derived for.
-#' @return A cleaned stat table with corrected refractive index
+#' @return A cleaned stat table with columns time, lat, lon, pop, abundance,
+#'   diam, Qc and biomass
 #' @export
-get_clean_stat_table <- function(db, refracs=NULL, calib=NULL, all_pops=FALSE,
+get_clean_stat_table <- function(db, refracindex="mid", calib=NULL, all_pops=FALSE,
                                  quantile=ABUNDANCE_CALIB_QUANTILE) {
+  refracindex <- match.arg(refracindex, c("mid", "lwr", "upr"))
 
   cruisename <- get_cruise(db)
   print(cruisename)
@@ -620,17 +612,6 @@ get_clean_stat_table <- function(db, refracs=NULL, calib=NULL, all_pops=FALSE,
   }
   stat <- stat_calibration(stat, cruisename, inst=get_inst(db), calib=calib)
 
-  ### Select the appropriate refractive index for each population
-  if (is.null(refracs)) {
-    refracs_cruises <- read_refraction_csv()
-    refracs <- refracs_cruises %>% dplyr::filter(cruise == cruisename)
-  }
-  print("per-population refractive indices")
-  print(refracs)
-  if (nrow(refracs) == 0) {
-    stop("no entry found for ", cruisename, " in refrative index table")
-  }
-
   # select the appropriate data
   clean <- tibble::tibble()
 
@@ -640,8 +621,8 @@ get_clean_stat_table <- function(db, refracs=NULL, calib=NULL, all_pops=FALSE,
     phyto_list <- c("prochloro", "synecho", "picoeuk", "croco")
   }
 
+  n <- refracindex
   for (phyto in phyto_list){
-    n <- refracs[phyto]
 
     p <- stat %>%
           dplyr::filter(flag == 0, pop == phyto) %>%
