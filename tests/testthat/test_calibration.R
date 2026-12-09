@@ -332,18 +332,38 @@ test_that("Clean stat table uses quantile 2.5 by default, with calibrated abunda
   expect_equal(nrow(clean50), nrow(clean))
   expect_false(isTRUE(all.equal(clean50$abundance, clean$abundance)))
   expect_error(suppressMessages(get_clean_stat_table(db, quantile = 10)), "quantile 10")
-  # one refractive index for all populations: mid (n = 1.38) by default
-  want_mid <- want[match(got$time, want$time), ]
-  expect_equal(got$diam, want_mid$diam_mid_med)
-  expect_equal(got$Qc, want_mid$Qc_mid_med)
-  clean_lwr <- suppressMessages(get_clean_stat_table(db, refracindex = "lwr"))
-  got_lwr <- clean_lwr[clean_lwr$pop == "prochloro", ]
-  expect_equal(got_lwr$diam, want$diam_lwr_med[match(got_lwr$time, want$time)])
-  for (p in c("synecho", "picoeuk", "croco")) {
+  # default per-population refractive index: lwr for cyanobacteria, mid for picoeuk
+  expect_equal(REFRAC_INDEX[c("prochloro", "synecho", "croco", "picoeuk")],
+               c(prochloro = "lwr", synecho = "lwr", croco = "lwr", picoeuk = "mid"))
+  for (p in c("prochloro", "synecho", "croco", "picoeuk")) {
+    n <- REFRAC_INDEX[[p]]
     w <- stat[stat$flag == 0 & stat$pop == p, ]
     g <- clean[clean$pop == p, ]
+    expect_equal(g$diam, w[[paste0("diam_", n, "_med")]][match(g$time, w$time)])
+    expect_equal(g$Qc, w[[paste0("Qc_", n, "_med")]][match(g$time, w$time)])
+  }
+  # one alias for all populations on request
+  clean_mid <- suppressMessages(get_clean_stat_table(db, refracindex = "mid"))
+  for (p in c("prochloro", "picoeuk")) {
+    w <- stat[stat$flag == 0 & stat$pop == p, ]
+    g <- clean_mid[clean_mid$pop == p, ]
     expect_equal(g$diam, w$diam_mid_med[match(g$time, w$time)])
   }
+  # or a custom vector named by population
+  custom <- c(prochloro = "upr", synecho = "mid", croco = "mid", picoeuk = "lwr")
+  clean_custom <- suppressMessages(get_clean_stat_table(db, refracindex = custom))
+  g <- clean_custom[clean_custom$pop == "picoeuk", ]
+  w <- stat[stat$flag == 0 & stat$pop == "picoeuk", ]
+  expect_equal(g$diam, w$diam_lwr_med[match(g$time, w$time)])
   expect_error(suppressMessages(get_clean_stat_table(db, refracindex = "1.41")))
+  expect_error(suppressMessages(get_clean_stat_table(db, refracindex = c(prochloro = "lwr"))), "synecho")
   tearDown(x)
+})
+
+test_that("Refractive index per population", {
+  expect_equal(refrac_index_for_pops("mid", c("prochloro", "picoeuk")), c(prochloro = "mid", picoeuk = "mid"))
+  expect_equal(refrac_index_for_pops(pops = c("picoeuk", "prochloro")), c(picoeuk = "mid", prochloro = "lwr"))
+  expect_equal(refrac_index_for_pops(as.list(REFRAC_INDEX), "croco"), c(croco = "lwr"))
+  expect_error(refrac_index_for_pops("1.41", "prochloro"), "lwr, mid or upr")
+  expect_error(refrac_index_for_pops(c("lwr", "mid"), "prochloro"), "named")
 })

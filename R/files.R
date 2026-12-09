@@ -583,13 +583,15 @@ read_sfl_tsv <- function(path) {
 }
 
 
-#' Clean the stat table: keep one refractive index for all populations, only
-#' the clean data (flag == 0) and one OPP filtering quantile
+#' Clean the stat table: keep one refractive index per population, only the
+#' clean data (flag == 0) and one OPP filtering quantile
 #'
 #' @param db SQLite3 database file path.
-#' @param refracindex Refractive index of cells used for diameter and Qc, for
-#'   all populations and cruises: "mid" (n = 1.38, default), "lwr" (n = 1.41,
-#'   smaller, more conservative cells) or "upr" (n = 1.36).
+#' @param refracindex Refractive index of cells used for diameter and Qc: a
+#'   vector named by population (default REFRAC_INDEX: "lwr", n = 1.41, for
+#'   prochloro, synecho and croco; "mid", n = 1.38, for picoeuk), or one alias
+#'   ("lwr", "mid" or "upr", n = 1.36) for all populations. The same for every
+#'   cruise.
 #' @param calib Abundance calibration table (see read_calib_csv()). If NULL,
 #'   will read the table from this package.
 #' @param all_pops Whether to include all populations in the output.
@@ -598,9 +600,8 @@ read_sfl_tsv <- function(path) {
 #' @return A cleaned stat table with columns time, lat, lon, pop, abundance,
 #'   diam, Qc and biomass
 #' @export
-get_clean_stat_table <- function(db, refracindex="mid", calib=NULL, all_pops=FALSE,
+get_clean_stat_table <- function(db, refracindex=REFRAC_INDEX, calib=NULL, all_pops=FALSE,
                                  quantile=ABUNDANCE_CALIB_QUANTILE) {
-  refracindex <- match.arg(refracindex, c("mid", "lwr", "upr"))
 
   cruisename <- get_cruise(db)
   print(cruisename)
@@ -621,8 +622,9 @@ get_clean_stat_table <- function(db, refracindex="mid", calib=NULL, all_pops=FAL
     phyto_list <- c("prochloro", "synecho", "picoeuk", "croco")
   }
 
-  n <- refracindex
+  refracs <- refrac_index_for_pops(refracindex, phyto_list)
   for (phyto in phyto_list){
+    n <- refracs[[phyto]]
 
     p <- stat %>%
           dplyr::filter(flag == 0, pop == phyto) %>%

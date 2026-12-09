@@ -57,8 +57,8 @@ parser <- optparse::add_option(parser, "--range-fsc-pe-chl",
   help = "FSC/PE/CHL grid range as two real numbers separated by a comma [default %default]"
 )
 parser <- optparse::add_option(parser, "--refrac-index",
-  type = "character", default = "mid", metavar = "INDEX",
-  help = "Refractive index of cells for all populations: mid (n = 1.38), lwr (n = 1.41) or upr (n = 1.36) [default %default]"
+  type = "character", default = "", metavar = "INDEX",
+  help = "Refractive index of cells for all populations: lwr (n = 1.41), mid (n = 1.38) or upr (n = 1.36). Default: popcycle::REFRAC_INDEX, lwr for prochloro, synecho and croco, mid for picoeuk"
 )
 parser <- optparse::add_option(parser, "--volume",
   type = "integer", default = NULL, metavar = "VOLUME",
@@ -101,7 +101,9 @@ if (length(p$args) < 3) {
   if (par_csv == "") {
     par_csv <- NULL
   }
-  if (!(refrac_index %in% c("mid", "lwr", "upr"))) {
+  if (refrac_index == "") {
+    refrac_index <- popcycle::REFRAC_INDEX
+  } else if (!(refrac_index %in% c("mid", "lwr", "upr"))) {
     stop("--refrac-index must be mid, lwr or upr")
   }
 
@@ -184,7 +186,7 @@ message("quantile = ", quantile_)
 message("range-diam = ", paste(range_diam, collapse=", "))
 message("range-fsc-pe-chl = ", paste(range_fsc_pe_chl, collapse=", "))
 message("calculated-range-qc = ", paste(calculated_range_qc, collapse=", "))
-message("refrac-index = ", refrac_index)
+message("refrac-index = ", if (is.null(names(refrac_index))) refrac_index else paste(names(refrac_index), refrac_index, sep = ":", collapse = " "))
 message("volume = ", volume)
 
 # Create output file names
@@ -278,10 +280,10 @@ hourly_volume <- popcycle::create_volume_table(
   meta, time_expr = "1 hour", median_opp_evt_ratio = ratio, exponents = exponents
 )
 
-# Same refractive index for all populations
+# Refractive index of each population (the same for every cruise)
 pops_ <- c("prochloro", "synecho", "croco", "picoeuk", "beads", "unknown")
-refracs <- tibble::as_tibble(as.data.frame(setNames(as.list(rep(refrac_index, length(pops_))), pops_)))
-dated_msg("Refractive index for all populations: ", refrac_index)
+refracs <- tibble::as_tibble(as.list(popcycle::refrac_index_for_pops(refrac_index, pops_)))
+dated_msg("Refractive index per population: ", paste(names(refracs), unlist(refracs), sep = "=", collapse = " "))
 
 # Create output directory
 dir.create(dirname(out_prefix), recursive = TRUE, showWarnings = FALSE)
