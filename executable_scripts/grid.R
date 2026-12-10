@@ -111,7 +111,7 @@ if (length(p$args) < 3) {
   possible_dimensions <- unlist(stringr::str_split("fsc_small,pe,chl_small,Qc,diam", ","))
   dimensions <- unlist(stringr::str_split(dimensions, "\\s*,\\s*"))  # accept and remove spaces in comma-sep list
   if (length(setdiff(dimensions, possible_dimensions)) > 0) {
-    stop(glue("Error: unknown dimensions {stringr::str_flatten(setdiff(dimensions, possible), ', ')}"))
+    stop(glue::glue("Error: unknown dimensions {stringr::str_flatten(setdiff(dimensions, possible_dimensions), ', ')}"))
   }
   # Always add Qc
   if (! "Qc" %in% dimensions) {
@@ -127,7 +127,7 @@ if (length(p$args) < 3) {
 
   check_parsed_range <- function(range_vec, dim_name) {
     if (length(range_vec) != 2) {
-      stop("incorrect field count in '", dim_name, "' range string, expeced 2, got ", length(range_vec))
+      stop("incorrect field count in '", dim_name, "' range string, expected 2, got ", length(range_vec))
     }
     if (any(is.na(range_vec))) {
       stop("received non-numeric input in '", dim_name, "' range string")
@@ -136,8 +136,8 @@ if (length(p$args) < 3) {
 
   range_diam <- parse_range_string(range_diam_string)
   range_fsc_pe_chl <- parse_range_string(range_fsc_pe_chl_string)
-  check_parsed_range(range_diam)
-  check_parsed_range(range_fsc_pe_chl)
+  check_parsed_range(range_diam, "range-diam")
+  check_parsed_range(range_fsc_pe_chl, "range-fsc-pe-chl")
   qc_bin_edges <- 2**seq(log2(qc_min_val), by = 1 / qc_log2_bin_width_inv, length.out = bin_count + 1)
   calculated_range_qc <- qc_bin_edges[c(1, length(qc_bin_edges))]
 
@@ -326,43 +326,47 @@ invisible(gc())
 deltat <- proc.time() - ptm
 dated_msg("Created full gridded data in ", deltat[["elapsed"]], " seconds")
 
-# No data check
+# No gridded data, e.g. every file flagged as an outlier. Gridded outputs are
+# still written, as empty tables with the same columns and types as gridded
+# data (date UTC, integer grid coordinates, pop factor), so that readers such
+# as reduce-grid.R can open them. Volume, stat and PAR outputs don't depend on
+# gridded data and are written as usual.
 if (nrow(gridded) == 0 || all(is.na(gridded$date))) {
-  # No data for this cruise
-  dated_msg("No data for ", cruise_)
-  dated_msg("Writing empty output files")
-  file.create(
-    gridded_out,
-    hourly_gridded_out,
-    paste0(out_prefix, ".full_par.parquet"),
-    paste0(out_prefix, ".hourly_par.parquet")
-  )
-  quit(save="no")
+  dated_msg("No gridded data for ", cruise_, ", gridded outputs will be empty")
+  gridded <- tibble::tibble(date = .POSIXct(numeric(), tz = "UTC"))
+  for (dim in names(grid_bins)) {
+    gridded[[paste0(dim, "_coord")]] <- integer()
+  }
+  gridded$pop <- factor()
+  gridded$n <- integer()
+  gridded$Qc_sum <- numeric()
+  hourly_gridded <- gridded %>%
+    dplyr::mutate(n_per_uL = numeric(), Qc_sum_per_uL = numeric())
+} else {
+  # Remove counts out of grid range (coord is NA)
+  na_count <- nrow(gridded[!complete.cases(gridded), ])
+  if (na_count) {
+    dated_msg("WARNING: ", na_count, " out-of-range values")
+    print(gridded[!complete.cases(gridded), ])
+    gridded <- gridded[complete.cases(gridded), ]
+  }
+
+  # Hourly data
+  # data.table multi-threading temporarily disabled for grouping
+  orig_threads <- data.table::getDTthreads()
+  data.table::setDTthreads(1)
+  dated_msg("Creating hourly gridded data")
+  ptm <- proc.time()
+  hourly_gridded <- popcycle::group_gridded_by_time(gridded, time_expr = "1 hours", use_data.table = !no_data.table)
+  data.table::setDTthreads(orig_threads)
+  gridded <- tibble::as_tibble(gridded)
+  invisible(gc())
+  deltat <- proc.time() - ptm
+  dated_msg("Created hourly gridded data in ", deltat[["elapsed"]], " seconds")
+
+  # Create abundance gridded data for hourly data
+  hourly_gridded <- popcycle::add_abundance(hourly_gridded, hourly_volume, calib=calib)
 }
-
-# Remove counts out of grid range (coord is NA)
-na_count <- nrow(gridded[!complete.cases(gridded), ])
-if (na_count) {
-  dated_msg("WARNING: ", na_count, " out-of-range values")
-  print(gridded[!complete.cases(gridded), ])
-  gridded <- gridded[complete.cases(gridded), ]
-}
-
-# Hourly data
-# data.table multi-threading temporarily disabled for grouping
-orig_threads <- data.table::getDTthreads()
-data.table::setDTthreads(1)
-dated_msg("Creating hourly gridded data")
-ptm <- proc.time()
-hourly_gridded <- popcycle::group_gridded_by_time(gridded, time_expr = "1 hours", use_data.table = !no_data.table)
-data.table::setDTthreads(orig_threads)
-gridded <- tibble::as_tibble(gridded)
-invisible(gc())
-deltat <- proc.time() - ptm
-dated_msg("Created hourly gridded data in ", deltat[["elapsed"]], " seconds")
-
-# Create abundance gridded data for hourly data
-hourly_gridded <- popcycle::add_abundance(hourly_gridded, hourly_volume, calib=calib)
 
 # Add cruise column
 gridded <- gridded %>% dplyr::mutate(cruise = as.factor(cruise_), .before = 1)
