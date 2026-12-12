@@ -202,7 +202,8 @@ test_that("Abundance calibration tables are consistent", {
 
   b <- read_opp_evt_exponent_csv()
   expect_equal(anyDuplicated(b[, c("pop", "instrument")]), 0)
-  expect_true(all(c("130", "740") %in% b$instrument))
+  expect_true(all(c("130", "740", "751", "989") %in% b$instrument))
+  expect_true(all(b$b > 0))
 
   model <- read_calib_model_csv()
   expect_setequal(model$pop, c("prochloro", "synecho", "picoeuk"))
