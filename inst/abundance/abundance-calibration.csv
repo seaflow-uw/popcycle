@@ -146,6 +146,6 @@ TN427,130,synecho,-3.167,0.172,0,0.172,0.673,FALSE,19,""
 TN428,130,picoeuk,-3.167,0.579,0,0.579,0.264,FALSE,13,""
 TN428,130,prochloro,-3.167,-0.353,0,-0.353,2.257,FALSE,13,""
 TN428,130,synecho,-3.167,0.172,0,0.172,0.673,FALSE,13,""
-Thompson_9,740,picoeuk,-1.853,0.105,-0.845,-0.74,5.495,FALSE,42,Thompson_9 event loss (own Influx)
-Thompson_9,740,prochloro,-1.853,0.045,-1.34,-1.295,19.719,FALSE,42,Thompson_9 event loss (own Influx)
-Thompson_9,740,synecho,-1.853,0.172,-0.439,-0.267,1.849,FALSE,42,Thompson_9 event loss (own Influx)
+Thompson_9,740,picoeuk,-1.853,0.105,-0.845,-0.74,5.562,FALSE,42,Thompson_9 event loss (own Influx)
+Thompson_9,740,prochloro,-1.853,0.045,-1.34,-1.295,16.916,FALSE,42,Thompson_9 event loss (own Influx)
+Thompson_9,740,synecho,-1.853,0.172,-0.439,-0.267,1.675,FALSE,42,Thompson_9 event loss (own Influx)
