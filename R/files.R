@@ -462,7 +462,7 @@ read_scatter_calib_csv <- function(path=NULL) {
 #'   file is used. It needs columns cruise, inst, pop and a; log10_oe_cruise
 #'   (log10 cruise-median OPP/EVT ratio) is used, if present, to check the data.
 #' @return A dataframe with columns cruise, inst, pop, log10_oe_cruise, B_model,
-#'   hot_laser_D, B, a (= 10^-B), oe_outside_fitted_range, n_influx_matchups, hot_laser
+#'   fault_D, B, a (= 10^-B), oe_outside_fitted_range, n_influx_matchups, fault
 #' @export
 read_calib_csv <- function(path=NULL) {
   if (is.null(path)) {

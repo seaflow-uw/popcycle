@@ -13,7 +13,7 @@ file is used. It needs columns cruise, inst, pop and a; log10_oe_cruise
 }
 \value{
 A dataframe with columns cruise, inst, pop, log10_oe_cruise, B_model,
-  hot_laser_D, B, a (= 10^-B), oe_outside_fitted_range, n_influx_matchups, hot_laser
+  fault_D, B, a (= 10^-B), oe_outside_fitted_range, n_influx_matchups, fault
 }
 \description{
 One row per cruise and population, from the Influx-free abundance calibration

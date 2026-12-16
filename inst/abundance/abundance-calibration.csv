@@ -1,84 +1,84 @@
-cruise,inst,pop,log10_oe_cruise,B_model,hot_laser_D,B,a,oe_outside_fitted_range,n_influx_matchups,hot_laser
+cruise,inst,pop,log10_oe_cruise,B_model,fault_D,B,a,oe_outside_fitted_range,n_influx_matchups,fault
 DeepDOM,989,picoeuk,-1.814,0.091,0,0.091,0.811,FALSE,9,""
 DeepDOM,989,prochloro,-1.814,0.057,0,0.057,0.877,FALSE,9,""
 DeepDOM,989,synecho,-1.814,0.172,0,0.172,0.673,FALSE,9,""
 HOT-294,740,picoeuk,-2.12,0.201,0,0.201,0.63,FALSE,0,""
-HOT-294,740,prochloro,-2.12,-0.036,-0.412,-0.448,2.806,FALSE,0,per cruise
+HOT-294,740,prochloro,-2.12,-0.036,-0.412,-0.448,2.806,FALSE,0,HOT laser: per cruise
 HOT-294,740,synecho,-2.12,0.172,0,0.172,0.673,FALSE,0,""
 HOT297,740,picoeuk,-1.849,0.103,0,0.103,0.788,FALSE,0,""
-HOT297,740,prochloro,-1.849,0.046,-0.442,-0.395,2.486,FALSE,0,HOT median (no usable match)
+HOT297,740,prochloro,-1.849,0.046,-0.442,-0.395,2.486,FALSE,0,HOT laser: HOT median (no usable match)
 HOT297,740,synecho,-1.849,0.172,0,0.172,0.673,FALSE,0,""
 HOT299,740,picoeuk,-1.847,0.103,0,0.103,0.789,FALSE,1,""
-HOT299,740,prochloro,-1.847,0.047,-0.12,-0.073,1.183,FALSE,1,per cruise
+HOT299,740,prochloro,-1.847,0.047,-0.12,-0.073,1.183,FALSE,1,HOT laser: per cruise
 HOT299,740,synecho,-1.847,0.172,0,0.172,0.673,FALSE,1,""
 HOT302,740,picoeuk,-1.767,0.091,0,0.091,0.811,TRUE,0,""
-HOT302,740,prochloro,-1.767,0.057,-0.442,-0.385,2.426,TRUE,0,HOT median (no usable match)
+HOT302,740,prochloro,-1.767,0.057,-0.442,-0.385,2.426,TRUE,0,HOT laser: HOT median (no usable match)
 HOT302,740,synecho,-1.767,0.172,0,0.172,0.673,TRUE,0,""
 HOT303,740,picoeuk,-1.873,0.112,0,0.112,0.773,FALSE,0,""
-HOT303,740,prochloro,-1.873,0.039,-0.442,-0.403,2.528,FALSE,0,HOT median (no usable match)
+HOT303,740,prochloro,-1.873,0.039,-0.442,-0.403,2.528,FALSE,0,HOT laser: HOT median (no usable match)
 HOT303,740,synecho,-1.873,0.172,0,0.172,0.673,FALSE,0,""
 HOT304,740,picoeuk,-1.819,0.092,0,0.092,0.808,FALSE,1,""
-HOT304,740,prochloro,-1.819,0.056,-0.299,-0.243,1.751,FALSE,1,per cruise
+HOT304,740,prochloro,-1.819,0.056,-0.299,-0.243,1.751,FALSE,1,HOT laser: per cruise
 HOT304,740,synecho,-1.819,0.172,0,0.172,0.673,FALSE,1,""
 HOT307,740,picoeuk,-1.931,0.133,0,0.133,0.736,FALSE,0,""
-HOT307,740,prochloro,-1.931,0.022,-0.505,-0.483,3.041,FALSE,0,per cruise
+HOT307,740,prochloro,-1.931,0.022,-0.505,-0.483,3.041,FALSE,0,HOT laser: per cruise
 HOT307,740,synecho,-1.931,0.172,0,0.172,0.673,FALSE,0,""
 HOT309,740,picoeuk,-2.092,0.191,0,0.191,0.644,FALSE,1,""
-HOT309,740,prochloro,-2.092,-0.027,-0.619,-0.647,4.432,FALSE,1,per cruise
+HOT309,740,prochloro,-2.092,-0.027,-0.619,-0.647,4.432,FALSE,1,HOT laser: per cruise
 HOT309,740,synecho,-2.092,0.172,0,0.172,0.673,FALSE,1,""
 HOT312,740,picoeuk,-2.162,0.216,0,0.216,0.608,FALSE,0,""
-HOT312,740,prochloro,-2.162,-0.048,-0.21,-0.259,1.815,FALSE,0,per cruise
+HOT312,740,prochloro,-2.162,-0.048,-0.21,-0.259,1.815,FALSE,0,HOT laser: per cruise
 HOT312,740,synecho,-2.162,0.172,0,0.172,0.673,FALSE,0,""
 HOT313,740,picoeuk,-1.925,0.131,0,0.131,0.74,FALSE,0,""
-HOT313,740,prochloro,-1.925,0.023,-0.488,-0.465,2.917,FALSE,0,per cruise
+HOT313,740,prochloro,-1.925,0.023,-0.488,-0.465,2.917,FALSE,0,HOT laser: per cruise
 HOT313,740,synecho,-1.925,0.172,0,0.172,0.673,FALSE,0,""
 HOT314,740,picoeuk,-2.288,0.262,0,0.262,0.547,FALSE,0,""
-HOT314,740,prochloro,-2.288,-0.087,-0.619,-0.706,5.081,FALSE,0,per cruise
+HOT314,740,prochloro,-2.288,-0.087,-0.619,-0.706,5.081,FALSE,0,HOT laser: per cruise
 HOT314,740,synecho,-2.288,0.172,0,0.172,0.673,FALSE,0,""
 HOT315,740,picoeuk,-1.938,0.135,0,0.135,0.732,FALSE,1,""
-HOT315,740,prochloro,-1.938,0.02,-0.773,-0.753,5.664,FALSE,1,per cruise
+HOT315,740,prochloro,-1.938,0.02,-0.773,-0.753,5.664,FALSE,1,HOT laser: per cruise
 HOT315,740,synecho,-1.938,0.172,0,0.172,0.673,FALSE,1,""
 HOT317,740,picoeuk,-1.515,0.091,0,0.091,0.811,TRUE,0,""
-HOT317,740,prochloro,-1.515,0.057,-0.442,-0.385,2.426,TRUE,0,HOT median (no usable match)
+HOT317,740,prochloro,-1.515,0.057,-0.442,-0.385,2.426,TRUE,0,HOT laser: HOT median (no usable match)
 HOT317,740,synecho,-1.515,0.172,0,0.172,0.673,TRUE,0,""
 HOT318,740,picoeuk,-1.595,0.091,0,0.091,0.811,TRUE,0,""
-HOT318,740,prochloro,-1.595,0.057,-0.442,-0.385,2.426,TRUE,0,HOT median (no usable match)
+HOT318,740,prochloro,-1.595,0.057,-0.442,-0.385,2.426,TRUE,0,HOT laser: HOT median (no usable match)
 HOT318,740,synecho,-1.595,0.172,0,0.172,0.673,TRUE,0,""
 HOT319,740,picoeuk,-1.561,0.091,0,0.091,0.811,TRUE,0,""
-HOT319,740,prochloro,-1.561,0.057,-0.442,-0.385,2.426,TRUE,0,HOT median (no usable match)
+HOT319,740,prochloro,-1.561,0.057,-0.442,-0.385,2.426,TRUE,0,HOT laser: HOT median (no usable match)
 HOT319,740,synecho,-1.561,0.172,0,0.172,0.673,TRUE,0,""
 HOT321,740,picoeuk,-1.706,0.091,0,0.091,0.811,TRUE,0,""
-HOT321,740,prochloro,-1.706,0.057,-0.47,-0.413,2.59,TRUE,0,per cruise
+HOT321,740,prochloro,-1.706,0.057,-0.47,-0.413,2.59,TRUE,0,HOT laser: per cruise
 HOT321,740,synecho,-1.706,0.172,0,0.172,0.673,TRUE,0,""
 HOT322,740,picoeuk,-1.81,0.091,0,0.091,0.811,TRUE,0,""
-HOT322,740,prochloro,-1.81,0.057,-0.338,-0.281,1.908,TRUE,0,per cruise
+HOT322,740,prochloro,-1.81,0.057,-0.338,-0.281,1.908,TRUE,0,HOT laser: per cruise
 HOT322,740,synecho,-1.81,0.172,0,0.172,0.673,TRUE,0,""
 HOT323,740,picoeuk,-1.521,0.091,0,0.091,0.811,TRUE,0,""
-HOT323,740,prochloro,-1.521,0.057,-0.442,-0.385,2.426,TRUE,0,per cruise
+HOT323,740,prochloro,-1.521,0.057,-0.442,-0.385,2.426,TRUE,0,HOT laser: per cruise
 HOT323,740,synecho,-1.521,0.172,0,0.172,0.673,TRUE,0,""
 HOT324,740,picoeuk,-1.574,0.091,0,0.091,0.811,TRUE,0,""
-HOT324,740,prochloro,-1.574,0.057,-0.442,-0.385,2.426,TRUE,0,HOT median (no usable match)
+HOT324,740,prochloro,-1.574,0.057,-0.442,-0.385,2.426,TRUE,0,HOT laser: HOT median (no usable match)
 HOT324,740,synecho,-1.574,0.172,0,0.172,0.673,TRUE,0,""
 HOT325,740,picoeuk,-1.84,0.1,0,0.1,0.794,FALSE,0,""
-HOT325,740,prochloro,-1.84,0.049,-0.325,-0.276,1.889,FALSE,0,per cruise
+HOT325,740,prochloro,-1.84,0.049,-0.325,-0.276,1.889,FALSE,0,HOT laser: per cruise
 HOT325,740,synecho,-1.84,0.172,0,0.172,0.673,FALSE,0,""
 HOT326,740,picoeuk,-1.736,0.091,0,0.091,0.811,TRUE,0,""
-HOT326,740,prochloro,-1.736,0.057,-0.486,-0.429,2.684,TRUE,0,per cruise
+HOT326,740,prochloro,-1.736,0.057,-0.486,-0.429,2.684,TRUE,0,HOT laser: per cruise
 HOT326,740,synecho,-1.736,0.172,0,0.172,0.673,TRUE,0,""
 HOT328,740,picoeuk,-1.681,0.091,0,0.091,0.811,TRUE,0,""
-HOT328,740,prochloro,-1.681,0.057,-0.326,-0.269,1.859,TRUE,0,per cruise
+HOT328,740,prochloro,-1.681,0.057,-0.326,-0.269,1.859,TRUE,0,HOT laser: per cruise
 HOT328,740,synecho,-1.681,0.172,0,0.172,0.673,TRUE,0,""
 HOT329,740,picoeuk,-1.976,0.149,0,0.149,0.709,FALSE,0,""
-HOT329,740,prochloro,-1.976,0.008,-0.426,-0.418,2.619,FALSE,0,per cruise
+HOT329,740,prochloro,-1.976,0.008,-0.426,-0.418,2.619,FALSE,0,HOT laser: per cruise
 HOT329,740,synecho,-1.976,0.172,0,0.172,0.673,FALSE,0,""
 HOT330,740,picoeuk,-1.83,0.097,0,0.097,0.8,FALSE,0,""
-HOT330,740,prochloro,-1.83,0.052,-0.532,-0.48,3.021,FALSE,0,per cruise
+HOT330,740,prochloro,-1.83,0.052,-0.532,-0.48,3.021,FALSE,0,HOT laser: per cruise
 HOT330,740,synecho,-1.83,0.172,0,0.172,0.673,FALSE,0,""
 HOT331,740,picoeuk,-1.895,0.12,0,0.12,0.758,FALSE,0,""
-HOT331,740,prochloro,-1.895,0.032,-0.571,-0.538,3.454,FALSE,0,per cruise
+HOT331,740,prochloro,-1.895,0.032,-0.571,-0.538,3.454,FALSE,0,HOT laser: per cruise
 HOT331,740,synecho,-1.895,0.172,0,0.172,0.673,FALSE,0,""
 HOT332,740,picoeuk,-1.544,0.091,0,0.091,0.811,TRUE,0,""
-HOT332,740,prochloro,-1.544,0.057,-0.291,-0.234,1.715,TRUE,0,per cruise
+HOT332,740,prochloro,-1.544,0.057,-0.291,-0.234,1.715,TRUE,0,HOT laser: per cruise
 HOT332,740,synecho,-1.544,0.172,0,0.172,0.673,TRUE,0,""
 KM1906,740,picoeuk,-2.432,0.313,0,0.313,0.486,FALSE,48,""
 KM1906,740,prochloro,-2.432,-0.13,0,-0.13,1.35,FALSE,48,""
@@ -146,3 +146,6 @@ TN427,130,synecho,-3.167,0.172,0,0.172,0.673,FALSE,19,""
 TN428,130,picoeuk,-3.167,0.579,0,0.579,0.264,FALSE,13,""
 TN428,130,prochloro,-3.167,-0.353,0,-0.353,2.257,FALSE,13,""
 TN428,130,synecho,-3.167,0.172,0,0.172,0.673,FALSE,13,""
+Thompson_9,740,picoeuk,-1.853,0.105,-0.845,-0.74,5.495,FALSE,42,Thompson_9 event loss (own Influx)
+Thompson_9,740,prochloro,-1.853,0.045,-1.34,-1.295,19.719,FALSE,42,Thompson_9 event loss (own Influx)
+Thompson_9,740,synecho,-1.853,0.172,-0.439,-0.267,1.849,FALSE,42,Thompson_9 event loss (own Influx)
