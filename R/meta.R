@@ -133,9 +133,9 @@ csv_convert <- function(db, meta, path, cruisename, version, quantile = ABUNDANC
                           dataset_long_name = paste0("SeaFlow_",official.cruise),
                           dataset_version = version,
                           dataset_release_date = as.Date(Sys.time()),
-                          dataset_source = paste("SeaFlow@UW, University of Washington, https://seaflow.netlify.app/"),
+                          dataset_source = paste("SeaFlow@UW, University of Washington, https://ribaletlab.org/"),
                           dataset_distributor = paste("http://doi.org/10.5281/zenodo.2678021"), 
-                          dataset_acknolwedgment = paste("Annette Hynes, Chris Berthiaume, E Virginia Armbrust, Francois Ribalet"),
+                          dataset_acknolwedgment = paste("Baker van Buren, Chris Berthiaume, Francois Ribalet"),
                           dataset_history = paste("Data were analyzed using the R package Popcycle version", packageVersion("popcycle")),
                           dataset_description = description,
                           dataset_references = paste("Ribalet F, Berthiaume C, Hynes A, Swalwell J, Carlson M, Clayton S, Hennon G, Poirier C, Shimabukuro E, White A and Armbrust EV. 2019 SeaFlow data 1.0, high-resolution abundance, size and biomass of small phytoplankton in the North Pacific. ScientificData 6:277 https://doi.org/10.1038/s41597-019-0292-2"))
@@ -184,8 +184,8 @@ cmap_convert <- function(path.to.dbs, meta, path, version) {
                 
     var_comment <-  c("cruise ID from Rolling Deck to Repository https://www.rvdata.us",
                 rep("number of particles normalized by the volume of SeaFlow's virtual-core, see https://github.com/seaflow-uw/seaflow-virtualcore for more details",4),
-                rep('derived from forward light scatter using the Mie theory, see https://github.com/seaflow-uw/fsc-size-calibration for more details',4),
-                rep('carbon content, based on the equation pgC cell-1 = 0.261 x Volume^0.860, where Volume is calculated from cell diameter assuming spherical particle; see https://github.com/seaflow-uw/fsc-poc-calibration for more details',4),
+                rep('derived from forward light scatter using the Mie theory, see https://github.com/seaflow-uw/seaflow-fsc-calibration for more details',4),
+                rep('carbon content, based on the equation pgC cell-1 = 0.261 x Volume^0.860, where Volume is calculated from cell diameter assuming spherical particle; see https://github.com/seaflow-uw/seaflow-fsc-calibration for more details',4),
                 rep("carbon biomass = cell abundance x carbon quotas",4))
 
     var_unit <- c("",
@@ -238,13 +238,13 @@ cmap_convert <- function(path.to.dbs, meta, path, version) {
 
     dataset_metadata <- tibble::tibble(
                           dataset_short_name = "all_SeaFlow_cruises",
-                          dataset_long_name = "SeaFlow-based abundance, cell size, carbon quotas and biomass of Prochlorococcus, Synechococcus, Crocospheara and small eukaryotic phytoplankton (< 5 micron)",
+                          dataset_long_name = "SeaFlow-based abundance, cell size, carbon quotas and biomass of Prochlorococcus, Synechococcus, Crocospheara and small eukaryotic phytoplankton (< 5-10 micron)",
                           dataset_version = version,
                           dataset_release_date = today,
                           dataset_make = "observation",
-                          dataset_source = paste("SeaFlow@UW, University of Washington, https://seaflow.netlify.app/"),
+                          dataset_source = paste("SeaFlow@UW, University of Washington, https://ribaletlab.org/"),
                           dataset_distributor = paste("http://doi.org/10.5281/zenodo.2678021"), 
-                          dataset_acknolwedgment = paste("Annette Hynes, Chris Berthiaume, E Virginia Armbrust and Francois Ribalet"),
+                          dataset_acknolwedgment = paste("Baker van Buren, Chris Berthiaume, and Francois Ribalet"),
                           dataset_history = paste("Data were analyzed using the R package Popcycle version", packageVersion("popcycle")),
                           dataset_description = description,
                           dataset_references = paste("Ribalet F, Berthiaume C, Hynes A, Swalwell J, Carlson M, Clayton S, Hennon G, Poirier C, Shimabukuro E, White A and Armbrust EV. 2019 SeaFlow data 1.0, high-resolution abundance, size and biomass of small phytoplankton in the North Pacific. ScientificData 6:277, https://doi.org/10.1038/s41597-019-0292-2"),
