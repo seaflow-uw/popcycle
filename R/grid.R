@@ -249,13 +249,22 @@ group_gridded_by_time <- function(gridded, time_expr="1 hours", use_data.table=T
 
 #' Add volume-normalized abundance to gridded SeaFlow data
 #'
+#' By default abundance uses the cruise-median virtual core
+#' (volume_virtualcore), except for prochloro which uses the per-file virtual
+#' core (volume_virtualcore_by_file). A population with a
+#' \code{volume_virtualcore_<pop>} column in volumes (see the exponents parameter
+#' of create_volume_table()) uses that volume instead.
+#'
 #' @param gridded Gridded data created by grid().
 #' @param volumes Volume dataframe at the same time resolution as gridded, usually created by
 #'   create_volume_table().
-#' @param calib Optional influx calibration dataframe used to adjust data by population.
-#'   Columns should incude pop and a.
+#' @param calib Optional abundance calibration dataframe used to adjust data by population,
+#'   usually created by get_abundance_calibration(). Columns should include pop and a.
+#'   If it has a column b, volumes must have a \code{volume_virtualcore_<pop>}
+#'   column for each population with b != 0, created by create_volume_table()
+#'   with the same exponents.
 #' @return gridded with volume-normalized abundance columns for n_per_uL and Qc_sum_per_uL.
-#'   If calib is provided n and Qc_sum will be adjusted for populations in calib.
+#'   If calib is provided n_per_uL and Qc_sum_per_uL will be adjusted for populations in calib.
 #' @export
 add_abundance <- function(gridded, volumes, calib=NULL) {
   # Calculate abundance
@@ -267,7 +276,16 @@ add_abundance <- function(gridded, volumes, calib=NULL) {
   gridded[proindex, "n_per_uL"] <- gridded[proindex, "n"] / gridded[proindex, "volume_virtualcore_by_file"]
   gridded[proindex, "Qc_sum_per_uL"] <- gridded[proindex, "Qc_sum"] / gridded[proindex, "volume_virtualcore_by_file"]
 
-  # Calibrate to influx data if provided
+  # Population-specific virtual core volumes (abundance calibration OPP/EVT exponent)
+  pop_vol_cols <- stringr::str_subset(names(volumes), "^volume_virtualcore_(?!by_file$)")
+  for (col in pop_vol_cols) {
+    phyto <- sub("^volume_virtualcore_", "", col)
+    popindex <- gridded$pop == phyto
+    gridded[popindex, "n_per_uL"] <- gridded[popindex, "n"] / gridded[popindex, col]
+    gridded[popindex, "Qc_sum_per_uL"] <- gridded[popindex, "Qc_sum"] / gridded[popindex, col]
+  }
+
+  # Calibrate abundance if provided
   if (!is.null(calib)) {
     if (nrow(calib) == 0) {
       stop("calibration table is empty")
@@ -279,6 +297,12 @@ add_abundance <- function(gridded, volumes, calib=NULL) {
         stop(paste0("more than one abundance calibration entry found for ", phyto))
       }
       if (nrow(corr) == 1) {
+        if ("b" %in% names(corr) && corr[["b"]] != 0 && !(paste0("volume_virtualcore_", phyto) %in% pop_vol_cols)) {
+          stop(paste0(
+            "calibration for ", phyto, " has an OPP/EVT exponent but volumes has no volume_virtualcore_",
+            phyto, " column, see create_volume_table(exponents=)"
+          ))
+        }
         popindex <- gridded$pop == phyto
         gridded[popindex, "n_per_uL"] <- gridded[popindex, "n_per_uL"] * corr[["a"]]
         gridded[popindex, "Qc_sum_per_uL"] <- gridded[popindex, "Qc_sum_per_uL"] * corr[["a"]]
@@ -287,7 +311,7 @@ add_abundance <- function(gridded, volumes, calib=NULL) {
   }
 
   gridded <- gridded %>%
-    dplyr::select(-c(volume, volume_virtualcore, volume_virtualcore_by_file))
+    dplyr::select(-c(volume, dplyr::starts_with("volume_virtualcore")))
 
   return(gridded)
 }
@@ -326,26 +350,35 @@ create_meta <- function(db, quantile) {
 #'   before calculating volumes. If NULL volumes are returned at their original time
 #'   resolution.
 #' @param median_opp_evt_ratio Fixed ratio to use.
+#' @param exponents Optional named numeric vector of OPP/EVT exponents b by
+#'   population (e.g. from get_abundance_calibration()). For each population a
+#'   column \code{volume_virtualcore_<pop>} = volume * r_c * (r_f / r_c)^b is added,
+#'   where r_f is the per-file and r_c the cruise-median (or fixed) OPP/EVT ratio.
 #' @return A tibble of sample and virtual core volumes.
 #' @export
-create_volume_table <- function(meta, time_expr = "1 hour", median_opp_evt_ratio = NULL) {
+create_volume_table <- function(meta, time_expr = "1 hour", median_opp_evt_ratio = NULL, exponents = NULL) {
   meta <- meta %>% dplyr::select(date, volume, opp_evt_ratio)
   if (is.null(median_opp_evt_ratio)) {
-    meta$volume_virtualcore <- meta$volume * median(meta$opp_evt_ratio)
+    ratio <- median(meta$opp_evt_ratio)
   } else {
-    meta$volume_virtualcore <- meta$volume * median_opp_evt_ratio
+    ratio <- median_opp_evt_ratio
   }
+  meta$volume_virtualcore <- meta$volume * ratio
   meta$volume_virtualcore_by_file <- meta$volume * meta$opp_evt_ratio
+  if (!is.null(exponents)) {
+    if (is.null(names(exponents)) || any(names(exponents) == "")) {
+      stop("exponents must be a named vector, one value per population")
+    }
+    for (phyto in names(exponents)) {
+      meta[[paste0("volume_virtualcore_", phyto)]] <- meta$volume * ratio * (meta$opp_evt_ratio / ratio)^exponents[[phyto]]
+    }
+  }
   if (!is.null(time_expr)) {
     meta <- meta %>%
       dplyr::mutate(date = lubridate::floor_date(date, time_expr)) %>%
       dplyr::group_by(date) %>%
       dplyr::arrange(by_group = TRUE) %>%
-      dplyr::summarise(
-        volume = sum(volume),
-        volume_virtualcore = sum(volume_virtualcore),
-        volume_virtualcore_by_file = sum(volume_virtualcore_by_file)
-      )
+      dplyr::summarise(dplyr::across(c(volume, dplyr::starts_with("volume_virtualcore")), sum))
   } else {
     meta <- meta %>% select(-c(opp_evt_ratio))
   }

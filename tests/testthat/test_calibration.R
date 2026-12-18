@@ -26,7 +26,9 @@ test_that("Polynomial calibration table covers all instruments", {
 
 test_that("Polynomial conversion matches reference values", {
   # Reference values computed independently with R/apply_calibration.R in
-  # https://github.com/seaflow-uw/seaflow-fsc-calibration (degree-3 polynomials)
+  # https://github.com/seaflow-uw/seaflow-fsc-calibration (degree-3 polynomials).
+  # 130 includes the interim field correction (lab polynomial at s / 1.891286;
+  # s = 0.0005 is below its scatter_min and is clamped).
   s <- c(0.0005, 0.01, 0.1, 1, 5, 20)
   expected <- list(
     "740" = list(diam = c(0.3503917459, 0.6294696229, 1.138225259, 2.701711302, 6.244883811, 15.61401253),
@@ -35,8 +37,8 @@ test_that("Polynomial conversion matches reference values", {
                  Qc = c(0.005038893814, 0.02850574186, 0.1730442252, 2.445641339, 31.7733266, 521.4418941)),
     "989" = list(diam = c(0.2977282839, 0.5623410002, 1.090639355, 2.875149249, 7.327479595, 20.29174376),
                  Qc = c(0.006568030571, 0.03388275184, 0.1871529721, 2.282039402, 25.50129506, 353.0720149)),
-    "130" = list(diam = c(0.3524752144, 0.6331872484, 1.163588083, 2.830126351, 6.668042088, 16.94527396),
-                 Qc = c(0.01015245487, 0.04601848275, 0.2211777449, 2.190979687, 19.99378511, 221.7811833))
+    "130" = list(diam = c(0.3524752144, 0.5525190725, 0.9613414566, 2.135759927, 4.623739762, 10.77158898),
+                 Qc = c(0.01015245487, 0.03237690193, 0.1351461612, 1.059801674, 7.774317085, 68.90665015))
   )
   for (inst in INSTS) {
     got <- size_carbon_conversion(opp_with_scatter(s), beads_fsc = 1000, inst = inst)
@@ -65,7 +67,13 @@ test_that("Diameters and Qc are ordered, monotonic and consistent", {
     # lower refractive index -> larger cells
     expect_true(all(got$diam_lwr <= got$diam_mid))
     expect_true(all(got$diam_mid <= got$diam_upr))
-    expect_true(all(diff(got$diam_mid) > 0))
+    # increasing inside the calibrated range, flat where clamped outside it
+    calib <- read_scatter_calib_csv()
+    rng <- calib[calib$instrument == inst & calib$variable == "diameter" & calib$index == "mid",
+                 c("scatter_min", "scatter_max")]
+    inside <- s >= rng$scatter_min & s <= rng$scatter_max
+    expect_true(all(diff(got$diam_mid[inside]) > 0))
+    expect_true(all(diff(got$diam_mid) >= 0))
     # Qc = 0.261 * V^0.860 (Menden-Deuer & Lessard 2000) applied to diameter
     for (quant in c("lwr", "mid", "upr")) {
       d <- got[[paste0("diam_", quant)]]
@@ -180,4 +188,183 @@ test_that("Classify all files with the polynomial calibration", {
   expect_true(all(is.finite(vct_stats$Qc_mid_mean)))
 
   tearDown(x)
+})
+
+# ---- Abundance calibration ---------------------------------------------------------
+
+test_that("Abundance calibration tables are consistent", {
+  calib <- read_calib_csv()
+  expect_true(all(c("cruise", "inst", "pop", "log10_oe_cruise", "a") %in% names(calib)))
+  expect_type(calib$inst, "character")
+  expect_equal(anyDuplicated(calib[, c("cruise", "pop")]), 0)
+  expect_true(all(calib$pop %in% c("prochloro", "synecho", "picoeuk")))
+  expect_equal(calib$a, round(10^-calib$B, 3), tolerance = 1e-3)
+
+  b <- read_opp_evt_exponent_csv()
+  expect_equal(anyDuplicated(b[, c("pop", "instrument")]), 0)
+  expect_true(all(c("130", "740", "751", "989") %in% b$instrument))
+  expect_true(all(b$b > 0))
+
+  model <- read_calib_model_csv()
+  expect_setequal(model$pop, c("prochloro", "synecho", "picoeuk"))
+  expect_true(all(model$log10_oe_min < model$log10_oe_max))
+
+  hot <- read_hot_laser_csv()
+  expect_equal(nrow(hot), 1)
+  expect_true(hot$D < 0)
+})
+
+# Small calibration tables for the tests
+test_calib <- function() {
+  list(
+    calib = data.frame(
+      cruise = "C1", inst = "740", pop = c("prochloro", "synecho", "picoeuk"),
+      log10_oe_cruise = -2, a = c(2, 0.5, 0.25)
+    ),
+    exponents = data.frame(pop = c("prochloro", "synecho"), instrument = "740", b = c(1, 0.5)),
+    model = data.frame(
+      pop = c("prochloro", "synecho", "picoeuk"), intercept = c(0.6, 0.2, -0.5),
+      slope = c(0.3, 0, -0.4), log10_oe_min = -3, log10_oe_max = -1.8, rms_log10 = 0.1
+    ),
+    hot_laser = data.frame(pop = "prochloro", inst = "740", first_hot = 294, last_hot = 332, D = -0.4)
+  )
+}
+
+test_that("Abundance calibration factors from the table", {
+  t <- test_calib()
+  got <- get_abundance_calibration("C1", calib = t$calib, exponents = t$exponents,
+                                   model = t$model, hot_laser = t$hot_laser)
+  expect_equal(got$pop, c("prochloro", "synecho", "picoeuk"))
+  expect_equal(got$a, c(2, 0.5, 0.25))
+  expect_equal(got$b, c(1, 0.5, 0))  # no exponent for picoeuk -> 0
+  expect_equal(got$source, rep("table", 3))
+  # No cruise ratio needed for a cruise in the table; a different ratio warns once
+  expect_silent(get_abundance_calibration("C1", "740", opp_evt_ratio = 10^-2.05, calib = t$calib,
+                                          exponents = t$exponents, model = t$model, hot_laser = t$hot_laser))
+  expect_warning(get_abundance_calibration("C1", "740", opp_evt_ratio = 10^-2.5, calib = t$calib,
+                                           exponents = t$exponents, model = t$model, hot_laser = t$hot_laser),
+                 "differs from the one of the calibration table")
+})
+
+test_that("Abundance calibration factors from the cruise-level model", {
+  t <- test_calib()
+  args <- list(calib = t$calib, exponents = t$exponents, model = t$model, hot_laser = t$hot_laser)
+  got <- do.call(get_abundance_calibration, c(list("NEW", "740", opp_evt_ratio = 10^-2.5), args))
+  expect_equal(got$a, 10^-c(0.6 + 0.3 * -2.5, 0.2, -0.5 - 0.4 * -2.5))
+  expect_equal(got$source, rep("model", 3))
+  # cruise OPP/EVT clamped to the fitted range
+  low <- do.call(get_abundance_calibration, c(list("NEW", "740", opp_evt_ratio = 1e-5), args))
+  expect_equal(low$a[1], 10^-(0.6 + 0.3 * -3))
+  # other instrument: b = 0
+  got751 <- do.call(get_abundance_calibration, c(list("NEW", "751", opp_evt_ratio = 10^-2.5), args))
+  expect_equal(got751$b, c(0, 0, 0))
+  # HOT laser deficit for Prochlorococcus on HOT cruises of the laser period, instrument 740 only
+  hot <- do.call(get_abundance_calibration, c(list("HOT300", "740", opp_evt_ratio = 10^-2.5), args))
+  expect_equal(hot$a, got$a * c(10^0.4, 1, 1))
+  expect_equal(do.call(get_abundance_calibration, c(list("HOT-294", "740", opp_evt_ratio = 10^-2.5), args))$a, hot$a)
+  expect_equal(do.call(get_abundance_calibration, c(list("HOT335", "740", opp_evt_ratio = 10^-2.5), args))$a, got$a)
+  expect_equal(do.call(get_abundance_calibration, c(list("HOT300", "751", opp_evt_ratio = 10^-2.5), args))$a, got$a)
+  # no table entry and no ratio: nothing to calibrate
+  expect_equal(nrow(do.call(get_abundance_calibration, c(list("NEW", "740"), args))), 0)
+  # instrument needed when the cruise is not in the table
+  expect_error(do.call(get_abundance_calibration, c(list("NEW", opp_evt_ratio = 0.01), args)), "instrument")
+})
+
+test_that("Installed abundance calibration resolves a known cruise", {
+  got <- get_abundance_calibration("TN412_130")
+  calib <- read_calib_csv()
+  want <- calib[calib$cruise == "TN412_130", ]
+  expect_equal(got$a, want$a[match(got$pop, want$pop)])
+  expect_equal(got$b, c(1.492, 0.766, 0.944))
+})
+
+test_that("Stat table abundance calibration", {
+  t <- test_calib()
+  ratios <- c(0.005, 0.01, 0.04)  # per file; cruise median 0.01 = 10^-2
+  stat <- expand.grid(time = 1:3, quantile = c(2.5, 50), pop = c("prochloro", "synecho", "picoeuk", "croco"),
+                      stringsAsFactors = FALSE)
+  stat$opp_evt_ratio <- ratios[stat$time] * ifelse(stat$quantile == 50, 2, 1)
+  stat$n_count <- 100 * stat$time
+  stat$flow_rate <- 0.1
+  stat$flow_rate_se <- 0.01
+  stat$file_duration <- 180
+  stat$abundance <- -1
+  stat$abundance_se <- -1
+
+  # quantile 50 has a different cruise OPP/EVT ratio from the table: warning
+  expect_warning(
+    got <- suppressMessages(stat_calibration(stat, "C1", calib = t$calib, exponents = t$exponents,
+                                             model = t$model, hot_laser = t$hot_laser)),
+    "quantile 2.5"
+  )
+  vol <- 1000 * 0.1 * 180 / 60
+  for (q in c(2.5, 50)) {
+    rc <- 0.01 * ifelse(q == 50, 2, 1)
+    for (p in c("prochloro", "synecho", "picoeuk")) {
+      i <- got$quantile == q & got$pop == p
+      a <- t$calib$a[t$calib$pop == p]
+      b <- c(prochloro = 1, synecho = 0.5, picoeuk = 0)[[p]]
+      want <- a * got$n_count[i] / (vol * rc) * (got$opp_evt_ratio[i] / rc)^-b
+      expect_equal(got$abundance[i], want)
+    }
+  }
+  # b = 1 is the per-file virtual core
+  i <- got$pop == "prochloro"
+  expect_equal(got$abundance[i], 2 * got$n_count[i] / (vol * got$opp_evt_ratio[i]))
+  # populations not calibrated are unchanged
+  expect_equal(got$abundance[got$pop == "croco"], rep(-1, 6))
+  # abundance SE follows the abundance
+  i <- got$pop != "croco"
+  expect_equal(got$abundance_se[i], got$abundance[i] * 0.1)
+})
+
+test_that("Clean stat table uses quantile 2.5 by default, with calibrated abundance", {
+  x <- setUp()
+  db <- x$db.full.one
+  clean <- suppressMessages(get_clean_stat_table(db))
+  stat <- get_stat_table(db)
+  stat <- stat[stat$quantile == 2.5, ]
+  want <- suppressMessages(stat_calibration(stat, get_cruise(db), inst = get_inst(db)))
+  want <- want[want$flag == 0 & want$pop == "prochloro", ]
+  got <- clean[clean$pop == "prochloro", ]
+  expect_equal(got$abundance, want$abundance[match(got$time, want$time)])
+  # another quantile on request
+  clean50 <- suppressMessages(get_clean_stat_table(db, quantile = 50))
+  expect_equal(nrow(clean50), nrow(clean))
+  expect_false(isTRUE(all.equal(clean50$abundance, clean$abundance)))
+  expect_error(suppressMessages(get_clean_stat_table(db, quantile = 10)), "quantile 10")
+  # default per-population refractive index: lwr for cyanobacteria, mid for picoeuk
+  expect_equal(REFRAC_INDEX[c("prochloro", "synecho", "croco", "picoeuk")],
+               c(prochloro = "lwr", synecho = "lwr", croco = "lwr", picoeuk = "mid"))
+  for (p in c("prochloro", "synecho", "croco", "picoeuk")) {
+    n <- REFRAC_INDEX[[p]]
+    w <- stat[stat$flag == 0 & stat$pop == p, ]
+    g <- clean[clean$pop == p, ]
+    expect_equal(g$diam, w[[paste0("diam_", n, "_med")]][match(g$time, w$time)])
+    expect_equal(g$Qc, w[[paste0("Qc_", n, "_med")]][match(g$time, w$time)])
+  }
+  # one alias for all populations on request
+  clean_mid <- suppressMessages(get_clean_stat_table(db, refracindex = "mid"))
+  for (p in c("prochloro", "picoeuk")) {
+    w <- stat[stat$flag == 0 & stat$pop == p, ]
+    g <- clean_mid[clean_mid$pop == p, ]
+    expect_equal(g$diam, w$diam_mid_med[match(g$time, w$time)])
+  }
+  # or a custom vector named by population
+  custom <- c(prochloro = "upr", synecho = "mid", croco = "mid", picoeuk = "lwr")
+  clean_custom <- suppressMessages(get_clean_stat_table(db, refracindex = custom))
+  g <- clean_custom[clean_custom$pop == "picoeuk", ]
+  w <- stat[stat$flag == 0 & stat$pop == "picoeuk", ]
+  expect_equal(g$diam, w$diam_lwr_med[match(g$time, w$time)])
+  expect_error(suppressMessages(get_clean_stat_table(db, refracindex = "1.41")))
+  expect_error(suppressMessages(get_clean_stat_table(db, refracindex = c(prochloro = "lwr"))), "synecho")
+  tearDown(x)
+})
+
+test_that("Refractive index per population", {
+  expect_equal(refrac_index_for_pops("mid", c("prochloro", "picoeuk")), c(prochloro = "mid", picoeuk = "mid"))
+  expect_equal(refrac_index_for_pops(pops = c("picoeuk", "prochloro")), c(picoeuk = "mid", prochloro = "lwr"))
+  expect_equal(refrac_index_for_pops(as.list(REFRAC_INDEX), "croco"), c(croco = "lwr"))
+  expect_error(refrac_index_for_pops("1.41", "prochloro"), "lwr, mid or upr")
+  expect_error(refrac_index_for_pops(c("lwr", "mid"), "prochloro"), "named")
 })

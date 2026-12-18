@@ -2,25 +2,39 @@
 % Please edit documentation in R/files.R
 \name{get_clean_stat_table}
 \alias{get_clean_stat_table}
-\title{Clean the stat table by selecting the best refractive index from the table (RefracIndices_percruise.csv),
-keep only the clean data (flag ==0 ) and remove percentile column}
+\title{Clean the stat table: keep one refractive index per population, only the
+clean data (flag == 0) and one OPP filtering quantile}
 \usage{
-get_clean_stat_table(db, refracs = NULL, calib = NULL, all_pops = FALSE)
+get_clean_stat_table(
+  db,
+  refracindex = REFRAC_INDEX,
+  calib = NULL,
+  all_pops = FALSE,
+  quantile = ABUNDANCE_CALIB_QUANTILE
+)
 }
 \arguments{
 \item{db}{SQLite3 database file path.}
 
-\item{refracs}{Dataframe of per-population refractive indices. If NULL, will
-read the table from this package.}
+\item{refracindex}{Refractive index of cells used for diameter and Qc: a
+vector named by population (default REFRAC_INDEX: "lwr", n = 1.41, for
+prochloro, synecho and croco; "mid", n = 1.38, for picoeuk), or one alias
+("lwr", "mid" or "upr", n = 1.36) for all populations. The same for every
+cruise.}
 
-\item{calib}{Calibration data. If NULL, will read the table from this package.}
+\item{calib}{Abundance calibration table (see read_calib_csv()). If NULL,
+will read the table from this package.}
 
 \item{all_pops}{Whether to include all populations in the output.}
+
+\item{quantile}{OPP filtering quantile to keep. Default 2.5, the quantile the
+abundance calibration was derived for.}
 }
 \value{
-A cleaned stat table with corrected refractive index
+A cleaned stat table with columns time, lat, lon, pop, abundance,
+  diam, Qc and biomass
 }
 \description{
-Clean the stat table by selecting the best refractive index from the table (RefracIndices_percruise.csv),
-keep only the clean data (flag ==0 ) and remove percentile column
+Clean the stat table: keep one refractive index per population, only the
+clean data (flag == 0) and one OPP filtering quantile
 }

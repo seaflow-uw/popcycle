@@ -6,7 +6,7 @@ parser <- optparse::OptionParser(
 )
 parser <- optparse::add_option(parser, "--abund-csv",
   type = "character", default = "", metavar = "FILE",
-  help = "Optional abundane calibration CSV file"
+  help = "Optional abundance calibration table CSV file, default is the table in popcycle (inst/abundance/abundance-calibration.csv)"
 )
 parser <- optparse::add_option(parser, "--bin-count",
   type = "integer", default = 30, metavar = "N",
@@ -45,8 +45,8 @@ parser <- optparse::add_option(parser, "--processes",
   help = "Number of processes to use [default %default]",
 )
 parser <- optparse::add_option(parser, "--quantile",
-  type = "character", default = "50", metavar = "QUANTILE",
-  help = "Quantile. Choices are 2.5, 50, 97.5. [default %default]",
+  type = "character", default = "2.5", metavar = "QUANTILE",
+  help = "Quantile. Choices are 2.5, 50, 97.5. The abundance calibration was derived for 2.5. [default %default]",
 )
 parser <- optparse::add_option(parser, "--range-diam",
   type = "character", default = "0.1,37",
@@ -56,9 +56,9 @@ parser <- optparse::add_option(parser, "--range-fsc-pe-chl",
   type = "character", default = "1,3200",
   help = "FSC/PE/CHL grid range as two real numbers separated by a comma [default %default]"
 )
-parser <- optparse::add_option(parser, "--refrac-csv",
-  type = "character", default = "", metavar = "FILE",
-  help = "Optional per-population refractive index CSV file"
+parser <- optparse::add_option(parser, "--refrac-index",
+  type = "character", default = "", metavar = "INDEX",
+  help = "Refractive index of cells for all populations: lwr (n = 1.41), mid (n = 1.38) or upr (n = 1.36). Default: popcycle::REFRAC_INDEX, lwr for prochloro, synecho and croco, mid for picoeuk"
 )
 parser <- optparse::add_option(parser, "--volume",
   type = "integer", default = NULL, metavar = "VOLUME",
@@ -86,7 +86,7 @@ if (length(p$args) < 3) {
   quantile_ <- p$options$quantile
   range_diam_string <- p$options$range_diam
   range_fsc_pe_chl_string <- p$options$range_fsc_pe_chl
-  refrac_csv <- p$options$refrac_csv
+  refrac_index <- p$options$refrac_index
   volume <- p$options$volume
 
   # Check for file / dir paths to be read
@@ -101,15 +101,17 @@ if (length(p$args) < 3) {
   if (par_csv == "") {
     par_csv <- NULL
   }
-  if (refrac_csv == "") {
-    refrac_csv <- NULL
+  if (refrac_index == "") {
+    refrac_index <- popcycle::REFRAC_INDEX
+  } else if (!(refrac_index %in% c("mid", "lwr", "upr"))) {
+    stop("--refrac-index must be mid, lwr or upr")
   }
 
   # Set up dimensions for grid
   possible_dimensions <- unlist(stringr::str_split("fsc_small,pe,chl_small,Qc,diam", ","))
   dimensions <- unlist(stringr::str_split(dimensions, "\\s*,\\s*"))  # accept and remove spaces in comma-sep list
   if (length(setdiff(dimensions, possible_dimensions)) > 0) {
-    stop(glue("Error: unknown dimensions {stringr::str_flatten(setdiff(dimensions, possible), ', ')}"))
+    stop(glue::glue("Error: unknown dimensions {stringr::str_flatten(setdiff(dimensions, possible_dimensions), ', ')}"))
   }
   # Always add Qc
   if (! "Qc" %in% dimensions) {
@@ -125,7 +127,7 @@ if (length(p$args) < 3) {
 
   check_parsed_range <- function(range_vec, dim_name) {
     if (length(range_vec) != 2) {
-      stop("incorrect field count in '", dim_name, "' range string, expeced 2, got ", length(range_vec))
+      stop("incorrect field count in '", dim_name, "' range string, expected 2, got ", length(range_vec))
     }
     if (any(is.na(range_vec))) {
       stop("received non-numeric input in '", dim_name, "' range string")
@@ -134,8 +136,8 @@ if (length(p$args) < 3) {
 
   range_diam <- parse_range_string(range_diam_string)
   range_fsc_pe_chl <- parse_range_string(range_fsc_pe_chl_string)
-  check_parsed_range(range_diam)
-  check_parsed_range(range_fsc_pe_chl)
+  check_parsed_range(range_diam, "range-diam")
+  check_parsed_range(range_fsc_pe_chl, "range-fsc-pe-chl")
   qc_bin_edges <- 2**seq(log2(qc_min_val), by = 1 / qc_log2_bin_width_inv, length.out = bin_count + 1)
   calculated_range_qc <- qc_bin_edges[c(1, length(qc_bin_edges))]
 
@@ -184,7 +186,7 @@ message("quantile = ", quantile_)
 message("range-diam = ", paste(range_diam, collapse=", "))
 message("range-fsc-pe-chl = ", paste(range_fsc_pe_chl, collapse=", "))
 message("calculated-range-qc = ", paste(calculated_range_qc, collapse=", "))
-message("refrac-csv = ", refrac_csv)
+message("refrac-index = ", if (is.null(names(refrac_index))) refrac_index else paste(names(refrac_index), refrac_index, sep = ":", collapse = " "))
 message("volume = ", volume)
 
 # Create output file names
@@ -254,40 +256,34 @@ dated_msg("full opp/evt = ", median_opp_evt_ratio_full)
 dated_msg("no-outlier opp/evt = ", median_opp_evt_ratio)
 ratio <- median_opp_evt_ratio_full
 dated_msg("using ratio = ", ratio)
+
+# Abundance calibration: factor a from the calibration table, or from the
+# cruise-median OPP/EVT ratio for cruises not in the table, and OPP/EVT exponent b
+dated_msg("Retrieving abundance calibration file ", abund_csv)
+calib <- popcycle::get_abundance_calibration(
+  cruise_, inst = popcycle::get_inst(db), opp_evt_ratio = ratio,
+  calib = popcycle::read_calib_csv(path = abund_csv)
+)
+message(paste0(capture.output(calib), collapse="\n"))
+if (nrow(calib) == 0) {
+  dated_msg(paste0("no abundance calibration for ", cruise_))
+  calib <- NULL
+  exponents <- NULL
+} else {
+  exponents <- setNames(calib$b, calib$pop)
+}
+
 volume <- popcycle::create_volume_table(
-  meta, time_expr = NULL, median_opp_evt_ratio = ratio
+  meta, time_expr = NULL, median_opp_evt_ratio = ratio, exponents = exponents
 )
 hourly_volume <- popcycle::create_volume_table(
-  meta, time_expr = "1 hour", median_opp_evt_ratio = ratio
+  meta, time_expr = "1 hour", median_opp_evt_ratio = ratio, exponents = exponents
 )
 
-# Choose indices of refraction
-dated_msg("Reading indices of refraction CSV file ", refrac_csv)
-refracs <- popcycle::read_refraction_csv(path = refrac_csv) %>%
-  dplyr::filter(cruise == cruise_) %>%
-  select(-c(cruise))
-message(paste0(capture.output(refracs), collapse="\n"))
-refracs$cruise <- NULL
-if (nrow(refracs) == 0) {
-  dated_msg(paste0("refractive index table has no entry for ", cruise, ", using mid for Pro/Syn, lwr for Pico/Croco/Beads/Unknown"))
-  refracs <- tibble::as_tibble(data.frame(
-    prochloro = "mid", synecho = "mid", croco = "lwr", picoeuk = "lwr", beads = "lwr", unknown = "lwr"
-  ))
-  message(paste0(capture.output(refracs), collapse="\n"))
-}
-if (nrow(refracs) > 1) {
-  stop(paste0("refractive index table has multiple entries for ", cruise))
-}
-
-dated_msg("Retrieving influx-based abundance calibration file ", abund_csv)
-calib <- popcycle::read_calib_csv(path = abund_csv) %>%
-  dplyr::filter(cruise == cruise_)
-if (length(unique(calib$cruise)) == 0) {
-  dated_msg(paste0("calibration table has no entry for ", cruise_, ", no calibration will be applied"))
-  calib <- NULL
-} else {
-  message(paste0(capture.output(calib), collapse="\n"))
-}
+# Refractive index of each population (the same for every cruise)
+pops_ <- c("prochloro", "synecho", "croco", "picoeuk", "beads", "unknown")
+refracs <- tibble::as_tibble(as.list(popcycle::refrac_index_for_pops(refrac_index, pops_)))
+dated_msg("Refractive index per population: ", paste(names(refracs), unlist(refracs), sep = "=", collapse = " "))
 
 # Create output directory
 dir.create(dirname(out_prefix), recursive = TRUE, showWarnings = FALSE)
@@ -330,43 +326,47 @@ invisible(gc())
 deltat <- proc.time() - ptm
 dated_msg("Created full gridded data in ", deltat[["elapsed"]], " seconds")
 
-# No data check
+# No gridded data, e.g. every file flagged as an outlier. Gridded outputs are
+# still written, as empty tables with the same columns and types as gridded
+# data (date UTC, integer grid coordinates, pop factor), so that readers such
+# as reduce-grid.R can open them. Volume, stat and PAR outputs don't depend on
+# gridded data and are written as usual.
 if (nrow(gridded) == 0 || all(is.na(gridded$date))) {
-  # No data for this cruise
-  dated_msg("No data for ", cruise_)
-  dated_msg("Writing empty output files")
-  file.create(
-    gridded_out,
-    hourly_gridded_out,
-    paste0(out_prefix, ".full_par.parquet"),
-    paste0(out_prefix, ".hourly_par.parquet")
-  )
-  quit(save="no")
+  dated_msg("No gridded data for ", cruise_, ", gridded outputs will be empty")
+  gridded <- tibble::tibble(date = .POSIXct(numeric(), tz = "UTC"))
+  for (dim in names(grid_bins)) {
+    gridded[[paste0(dim, "_coord")]] <- integer()
+  }
+  gridded$pop <- factor()
+  gridded$n <- integer()
+  gridded$Qc_sum <- numeric()
+  hourly_gridded <- gridded %>%
+    dplyr::mutate(n_per_uL = numeric(), Qc_sum_per_uL = numeric())
+} else {
+  # Remove counts out of grid range (coord is NA)
+  na_count <- nrow(gridded[!complete.cases(gridded), ])
+  if (na_count) {
+    dated_msg("WARNING: ", na_count, " out-of-range values")
+    print(gridded[!complete.cases(gridded), ])
+    gridded <- gridded[complete.cases(gridded), ]
+  }
+
+  # Hourly data
+  # data.table multi-threading temporarily disabled for grouping
+  orig_threads <- data.table::getDTthreads()
+  data.table::setDTthreads(1)
+  dated_msg("Creating hourly gridded data")
+  ptm <- proc.time()
+  hourly_gridded <- popcycle::group_gridded_by_time(gridded, time_expr = "1 hours", use_data.table = !no_data.table)
+  data.table::setDTthreads(orig_threads)
+  gridded <- tibble::as_tibble(gridded)
+  invisible(gc())
+  deltat <- proc.time() - ptm
+  dated_msg("Created hourly gridded data in ", deltat[["elapsed"]], " seconds")
+
+  # Create abundance gridded data for hourly data
+  hourly_gridded <- popcycle::add_abundance(hourly_gridded, hourly_volume, calib=calib)
 }
-
-# Remove counts out of grid range (coord is NA)
-na_count <- nrow(gridded[!complete.cases(gridded), ])
-if (na_count) {
-  dated_msg("WARNING: ", na_count, " out-of-range values")
-  print(gridded[!complete.cases(gridded), ])
-  gridded <- gridded[complete.cases(gridded), ]
-}
-
-# Hourly data
-# data.table multi-threading temporarily disabled for grouping
-orig_threads <- data.table::getDTthreads()
-data.table::setDTthreads(1)
-dated_msg("Creating hourly gridded data")
-ptm <- proc.time()
-hourly_gridded <- popcycle::group_gridded_by_time(gridded, time_expr = "1 hours", use_data.table = !no_data.table)
-data.table::setDTthreads(orig_threads)
-gridded <- tibble::as_tibble(gridded)
-invisible(gc())
-deltat <- proc.time() - ptm
-dated_msg("Created hourly gridded data in ", deltat[["elapsed"]], " seconds")
-
-# Create abundance gridded data for hourly data
-hourly_gridded <- popcycle::add_abundance(hourly_gridded, hourly_volume, calib=calib)
 
 # Add cruise column
 gridded <- gridded %>% dplyr::mutate(cruise = as.factor(cruise_), .before = 1)
@@ -406,7 +406,7 @@ dated_msg("Wrote stat parquet in ", deltat[["elapsed"]], " seconds")
 # Save clean stat to file
 dated_msg("Writing clean stat to file ", clean_stat_out)
 ptm <- proc.time()
-arrow::write_parquet(popcycle::get_clean_stat_table(db, refracs=refracs), clean_stat_out)
+arrow::write_parquet(popcycle::get_clean_stat_table(db, refracindex=refrac_index, calib=popcycle::read_calib_csv(path = abund_csv), quantile=quantile_), clean_stat_out)
 deltat <- proc.time() - ptm
 dated_msg("Wrote clean stat parquet in ", deltat[["elapsed"]], " seconds")
 

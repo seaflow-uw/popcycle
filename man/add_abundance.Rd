@@ -12,13 +12,20 @@ add_abundance(gridded, volumes, calib = NULL)
 \item{volumes}{Volume dataframe at the same time resolution as gridded, usually created by
 create_volume_table().}
 
-\item{calib}{Optional influx calibration dataframe used to adjust data by population.
-Columns should incude pop and a.}
+\item{calib}{Optional abundance calibration dataframe used to adjust data by population,
+usually created by get_abundance_calibration(). Columns should include pop and a.
+If it has a column b, volumes must have a \code{volume_virtualcore_<pop>}
+column for each population with b != 0, created by create_volume_table()
+with the same exponents.}
 }
 \value{
 gridded with volume-normalized abundance columns for n_per_uL and Qc_sum_per_uL.
-  If calib is provided n and Qc_sum will be adjusted for populations in calib.
+  If calib is provided n_per_uL and Qc_sum_per_uL will be adjusted for populations in calib.
 }
 \description{
-Add volume-normalized abundance to gridded SeaFlow data
+By default abundance uses the cruise-median virtual core
+(volume_virtualcore), except for prochloro which uses the per-file virtual
+core (volume_virtualcore_by_file). A population with a
+\code{volume_virtualcore_<pop>} column in volumes (see the exponents parameter
+of create_volume_table()) uses that volume instead.
 }

@@ -6,6 +6,8 @@ description <- paste("The data set consists of flow cytometry-based cell abundan
 #' @param meta metadata containing cruise ID (provided by googlesheet "SeaFlow log instrument")
 #' @param path Path to save the file.
 #' @param version Version of the dataset.
+#' @param quantile OPP filtering quantile to export. Default 2.5, the quantile
+#'   the abundance calibration was derived for.
 #' @return None
 #' @examples
 #' \dontrun{
@@ -14,7 +16,7 @@ description <- paste("The data set consists of flow cytometry-based cell abundan
 #' csv_convert(db,meta, path)
 #' }
 #' @export
-csv_convert <- function(db, meta, path, cruisename, version) {
+csv_convert <- function(db, meta, path, cruisename, version, quantile = ABUNDANCE_CALIB_QUANTILE) {
 
 
     var_short_name <- c("time", "lat", "lon",
@@ -49,44 +51,44 @@ csv_convert <- function(db, meta, path, cruisename, version) {
                   "25% percentile of forward scatter",
                   "50% percentile of the forward scatter",
                   "75% percentile of forward scatter",
-                  "25% percentile of equivalent spherical diameter using high refractive index",
-                  "50% percentile of equivalent spherical diameter using high refractive index",
-                  "75% percentile of equivalent spherical diameter using high refractive index",
-                  "25% percentile of equivalent spherical diameter using mid refractive index",
-                  "50% percentile of equivalent spherical diameter using mid refractive index",
-                  "75% percentile of equivalent spherical diameter using mid refractive index",
-                  "25% percentile of equivalent spherical diameter using low refractive index",
-                  "50% percentile of equivalent spherical diameter using low refractive index",
-                  "75% percentile of equivalent spherical diameter using low refractive index",
-                  "25% percentile of cellular carbon content using high refractive index",
-                  "50% percentile of cellular carbon content using high refractive index",
-                  "linear mean of cellular carbon content using high refractive index",
-                  "75% percentile of cellular carbon content using high refractive index",
-                  "25% percentile of cellular carbon content using mid refractive index",
-                  "50% percentile of cellular carbon content using mid refractive index",
-                  "linear mean of cellular carbon content using mid refractive index",
-                  "75% percentile of cellular carbon content using mid refractive index",
-                  "25% percentile of cellular carbon content using low refractive index",
-                  "50% percentile of cellular carbon content using low refractive index",
-                  "linear mean of cellular carbon content using low refractive index",
-                  "75% percentile of cellular carbon content using low refractive index",
+                  "25% percentile of equivalent spherical diameter using high refractive index (1.41)",
+                  "50% percentile of equivalent spherical diameter using high refractive index (1.41)",
+                  "75% percentile of equivalent spherical diameter using high refractive index (1.41)",
+                  "25% percentile of equivalent spherical diameter using mid refractive index (1.38)",
+                  "50% percentile of equivalent spherical diameter using mid refractive index (1.38)",
+                  "75% percentile of equivalent spherical diameter using mid refractive index (1.38)",
+                  "25% percentile of equivalent spherical diameter using low refractive index (1.36)",
+                  "50% percentile of equivalent spherical diameter using low refractive index (1.36)",
+                  "75% percentile of equivalent spherical diameter using low refractive index (1.36)",
+                  "25% percentile of cellular carbon content using high refractive index (1.41)",
+                  "50% percentile of cellular carbon content using high refractive index (1.41)",
+                  "linear mean of cellular carbon content using high refractive index (1.41)",
+                  "75% percentile of cellular carbon content using high refractive index (1.41)",
+                  "25% percentile of cellular carbon content using mid refractive index (1.38)",
+                  "50% percentile of cellular carbon content using mid refractive index (1.38)",
+                  "linear mean of cellular carbon content using mid refractive index (1.38)",
+                  "75% percentile of cellular carbon content using mid refractive index (1.38)",
+                  "25% percentile of cellular carbon content using low refractive index (1.36)",
+                  "50% percentile of cellular carbon content using low refractive index (1.36)",
+                  "linear mean of cellular carbon content using low refractive index (1.36)",
+                  "75% percentile of cellular carbon content using low refractive index (1.36)",
                   "cell abundance",
                   "standard error of cell abundance",
                   "outliers")
 
     var_comment <-  c(rep('',3),
                   rep('uncurated data broadcasted by the ship (as is)',3),
-                  'interval confidence for OPP filtration (2.5 = permissive approach; 50 = standard approach; 97.5 = conservative approach); see https://github.com/seaflow-uw/seaflow-filter for more details',
+                  paste0('interval confidence for OPP filtration (2.5 = permissive approach; 50 = standard approach; 97.5 = conservative approach); only quantile ', quantile, ' is provided, cell abundance is calibrated for quantile ', ABUNDANCE_CALIB_QUANTILE, '; see https://github.com/seaflow-uw/seaflow-filter for more details'),
                   'prochloro (Prochlorococcus) synecho (Synechococcus) picoeuk (picoeukaryote phytoplankton) beads (internal standard) croco (Crocosphaera-like particles) unknown (unclassified particles)',
                   rep('chlorophyll fluorescence (collected using a 692-40 bandpass filter)',3),
                   rep('phycoerythrin fluorescence (collected using a 572-27 bandpass filter)',3),
                   rep('forward angle light scatter (collected using a 457-50 bandpass filter)',3),
-                  rep('cell diameter based on Mie theory using an index of refraction of 1.41 for phytoplankton and 1.337 for seawater, see https://github.com/seaflow-uw/fsc-size-calibration for more details',3),
-                  rep('cell diameter based on Mie theory using an index of refraction of 1.38 for phytoplanktonand 1.337 for seawater, see https://github.com/seaflow-uw/fsc-size-calibration for more details',3),
-                  rep('cell diameter based on Mie theory using an index of refraction of 1.35 for phytoplanktonand 1.337 for seawater, see https://github.com/seaflow-uw/fsc-size-calibration for more details',3),
-                  rep('carbon content based on the equation pgC cell-1 = 0.261 x Volume^0.860, where Volume is calculated from cell diameter assuming spherical particle (Mie-based, using refractive index of 1.055); see https://github.com/seaflow-uw/fsc-poc-calibration for more details',4),
-                  rep('carbon content based on the equation pgC cell-1 = 0.261 x Volume^0.860, where Volume is calculated from cell diameter assuming spherical particle (Mie-based, using refractive index of 1.032); see https://github.com/seaflow-uw/fsc-poc-calibration for more details',4),
-                  rep('carbon content based on the equation pgC cell-1 = 0.261 x Volume^0.860, where Volume is calculated from cell diameter assuming spherical particle (Mie-based, using refractive index of 1.017); see https://github.com/seaflow-uw/fsc-poc-calibration for more details',4),
+                  rep('equivalent spherical diameter from forward light scatter, based on Mie theory with a refractive index of 1.41 for phytoplankton and 1.3371 for seawater (relative index 1.055), calibrated with polystyrene beads; see https://github.com/seaflow-uw/seaflow-fsc-calibration for more details',3),
+                  rep('equivalent spherical diameter from forward light scatter, based on Mie theory with a refractive index of 1.38 for phytoplankton and 1.3371 for seawater (relative index 1.032), calibrated with polystyrene beads; see https://github.com/seaflow-uw/seaflow-fsc-calibration for more details',3),
+                  rep('equivalent spherical diameter from forward light scatter, based on Mie theory with a refractive index of 1.36 for phytoplankton and 1.3371 for seawater (relative index 1.017), calibrated with polystyrene beads; see https://github.com/seaflow-uw/seaflow-fsc-calibration for more details',3),
+                  rep('carbon content based on the equation pgC cell-1 = 0.261 x Volume^0.860 (Menden-Deuer and Lessard 2000), where Volume is calculated from the equivalent spherical diameter estimated with a refractive index of 1.41 for phytoplankton; see https://github.com/seaflow-uw/seaflow-fsc-calibration for more details',4),
+                  rep('carbon content based on the equation pgC cell-1 = 0.261 x Volume^0.860 (Menden-Deuer and Lessard 2000), where Volume is calculated from the equivalent spherical diameter estimated with a refractive index of 1.38 for phytoplankton; see https://github.com/seaflow-uw/seaflow-fsc-calibration for more details',4),
+                  rep('carbon content based on the equation pgC cell-1 = 0.261 x Volume^0.860 (Menden-Deuer and Lessard 2000), where Volume is calculated from the equivalent spherical diameter estimated with a refractive index of 1.36 for phytoplankton; see https://github.com/seaflow-uw/seaflow-fsc-calibration for more details',4),
                   'cell abundance, see https://github.com/seaflow-uw/seaflow-virtualcore for more details',
                   'standard error of cell abundance based on uncertainties in converting sample stream pressure to flow rate, see https://github.com/seaflow-uw/seaflow-virtualcore for more details',
                   'outliers (0 = Quality data; 1 = issue related to instrument performance; 2 = issue related to OPP filtration; 3 = issue related to population classification)')
@@ -118,7 +120,8 @@ csv_convert <- function(db, meta, path, cruisename, version) {
 
     # data
     data <- get_stat_table(db)
-    data <- stat_calibration(data, cruise)
+    data <- data[data$quantile == as.numeric(quantile), ]
+    data <- stat_calibration(data, cruise, inst = get_inst(db))
     data <- data[,var_short_name]
     
     #readr::write_csv(data, path=paste0(path,"/SeaFlow_", official.cruise, "_",as.Date(Sys.time()),"_", version,".csv"))
@@ -130,9 +133,9 @@ csv_convert <- function(db, meta, path, cruisename, version) {
                           dataset_long_name = paste0("SeaFlow_",official.cruise),
                           dataset_version = version,
                           dataset_release_date = as.Date(Sys.time()),
-                          dataset_source = paste("SeaFlow@UW, University of Washington, https://seaflow.netlify.app/"),
+                          dataset_source = paste("SeaFlow@UW, University of Washington, https://ribaletlab.org/"),
                           dataset_distributor = paste("http://doi.org/10.5281/zenodo.2678021"), 
-                          dataset_acknolwedgment = paste("Annette Hynes, Chris Berthiaume, E Virginia Armbrust, Francois Ribalet"),
+                          dataset_acknolwedgment = paste("Baker van Buren, Chris Berthiaume, Francois Ribalet"),
                           dataset_history = paste("Data were analyzed using the R package Popcycle version", packageVersion("popcycle")),
                           dataset_description = description,
                           dataset_references = paste("Ribalet F, Berthiaume C, Hynes A, Swalwell J, Carlson M, Clayton S, Hennon G, Poirier C, Shimabukuro E, White A and Armbrust EV. 2019 SeaFlow data 1.0, high-resolution abundance, size and biomass of small phytoplankton in the North Pacific. ScientificData 6:277 https://doi.org/10.1038/s41597-019-0292-2"))
@@ -181,8 +184,8 @@ cmap_convert <- function(path.to.dbs, meta, path, version) {
                 
     var_comment <-  c("cruise ID from Rolling Deck to Repository https://www.rvdata.us",
                 rep("number of particles normalized by the volume of SeaFlow's virtual-core, see https://github.com/seaflow-uw/seaflow-virtualcore for more details",4),
-                rep('derived from forward light scatter using the Mie theory, see https://github.com/seaflow-uw/fsc-size-calibration for more details',4),
-                rep('carbon content, based on the equation pgC cell-1 = 0.261 x Volume^0.860, where Volume is calculated from cell diameter assuming spherical particle; see https://github.com/seaflow-uw/fsc-poc-calibration for more details',4),
+                rep('derived from forward light scatter using the Mie theory, see https://github.com/seaflow-uw/seaflow-fsc-calibration for more details',4),
+                rep('carbon content, based on the equation pgC cell-1 = 0.261 x Volume^0.860, where Volume is calculated from cell diameter assuming spherical particle; see https://github.com/seaflow-uw/seaflow-fsc-calibration for more details',4),
                 rep("carbon biomass = cell abundance x carbon quotas",4))
 
     var_unit <- c("",
@@ -235,13 +238,13 @@ cmap_convert <- function(path.to.dbs, meta, path, version) {
 
     dataset_metadata <- tibble::tibble(
                           dataset_short_name = "all_SeaFlow_cruises",
-                          dataset_long_name = "SeaFlow-based abundance, cell size, carbon quotas and biomass of Prochlorococcus, Synechococcus, Crocospheara and small eukaryotic phytoplankton (< 5 micron)",
+                          dataset_long_name = "SeaFlow-based abundance, cell size, carbon quotas and biomass of Prochlorococcus, Synechococcus, Crocospheara and small eukaryotic phytoplankton (< 5-10 micron)",
                           dataset_version = version,
                           dataset_release_date = today,
                           dataset_make = "observation",
-                          dataset_source = paste("SeaFlow@UW, University of Washington, https://seaflow.netlify.app/"),
+                          dataset_source = paste("SeaFlow@UW, University of Washington, https://ribaletlab.org/"),
                           dataset_distributor = paste("http://doi.org/10.5281/zenodo.2678021"), 
-                          dataset_acknolwedgment = paste("Annette Hynes, Chris Berthiaume, E Virginia Armbrust and Francois Ribalet"),
+                          dataset_acknolwedgment = paste("Baker van Buren, Chris Berthiaume, and Francois Ribalet"),
                           dataset_history = paste("Data were analyzed using the R package Popcycle version", packageVersion("popcycle")),
                           dataset_description = description,
                           dataset_references = paste("Ribalet F, Berthiaume C, Hynes A, Swalwell J, Carlson M, Clayton S, Hennon G, Poirier C, Shimabukuro E, White A and Armbrust EV. 2019 SeaFlow data 1.0, high-resolution abundance, size and biomass of small phytoplankton in the North Pacific. ScientificData 6:277, https://doi.org/10.1038/s41597-019-0292-2"),
