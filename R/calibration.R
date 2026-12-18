@@ -355,10 +355,10 @@ stat_calibration <- function(stat, cruisename, inst = NULL, calib = NULL, expone
     )
     for (i in seq_len(nrow(factors))) {
       f <- factors[i, ]
-      message(sprintf(
-        "Calibrated abundance for %s%s: a = %.3f (%s), b = %.3f, cruise OPP/EVT = %.5f",
-        f$pop, ifelse(is.na(q), "", paste0(" (quantile ", q, ")")), f$a, f$source, f$b, ratio
-      ))
+      # message(sprintf(
+      #   "Calibrated abundance for %s%s: a = %.3f (%s), b = %.3f, cruise OPP/EVT = %.5f",
+      #   f$pop, ifelse(is.na(q), "", paste0(" (quantile ", q, ")")), f$a, f$source, f$b, ratio
+      # ))
       id <- which(qindex & stat$pop == f$pop)
       vc <- ratio * (stat$opp_evt_ratio[id] / ratio)^f$b
       stat$abundance[id] <- f$a * stat$n_count[id] /
