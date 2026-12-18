@@ -195,7 +195,8 @@ ABUNDANCE_CALIB_OE_TOLERANCE <- 0.1
 #'
 #' @param cruisename Cruise name.
 #' @param inst Instrument serial. If NULL, read from the calibration table.
-#' @param opp_evt_ratio Cruise-median OPP/EVT ratio of the data. Needed for
+#' @param opp_evt_ratio Cruise-median OPP/EVT ratio of the data, over unflagged
+#'   files (flag == 0) as for the calibration table. Needed for
 #'   cruises not in the calibration table; for cruises in the table it is only
 #'   compared with the ratio the table was derived from.
 #' @param calib Calibration table. If NULL, read with read_calib_csv().
@@ -292,6 +293,22 @@ hot_laser_deficit <- function(cruisename, inst, phyto, hot_laser) {
   return(h$D[1])
 }
 
+# Cruise-median OPP/EVT ratio of a stat table (one quantile): median of the
+# per-file ratios of unflagged files (flag == 0) when the table has a flag
+# column and at least one unflagged file, as for the calibration table; of all
+# files otherwise.
+cruise_opp_evt_ratio <- function(stat) {
+  # one ratio per file (it is repeated for each population)
+  files <- !duplicated(stat$time)
+  if ("flag" %in% names(stat)) {
+    clean <- files & !is.na(stat$flag) & as.character(stat$flag) == "0"
+    if (any(clean)) {
+      files <- clean
+    }
+  }
+  return(stats::median(stat$opp_evt_ratio[files], na.rm = TRUE))
+}
+
 #' Calibrate abundance in a stat table
 #'
 #' Applies the Influx-free abundance correction (see get_abundance_calibration())
@@ -300,7 +317,10 @@ hot_laser_deficit <- function(cruisename, inst, phyto, hot_laser) {
 #' \code{abundance = a * n_count / (1000 * r_c * flow_rate * file_duration / 60) * (r_f / r_c)^-b}
 #'
 #' where \code{r_f} is the file OPP/EVT ratio and \code{r_c} the median of the
-#' per-file ratios for that quantile (as in get_stat_table()). Note that the
+#' per-file ratios for that quantile. When the stat table has a flag column,
+#' \code{r_c} is the median over unflagged files (flag == 0), as for the
+#' calibration table, so it does not change when flagged files are removed
+#' afterwards (get_stat_table() uses all files). Note that the
 #' uncalibrated Prochlorococcus abundance of get_stat_table() uses the per-file
 #' ratio; the calibrated one uses r_c with the exponent b (b close to 1 is close
 #' to per-file). \code{abundance_se} is recomputed. Other populations are not changed.
@@ -328,9 +348,7 @@ stat_calibration <- function(stat, cruisename, inst = NULL, calib = NULL, expone
   quantiles <- if ("quantile" %in% names(stat)) stat$quantile else rep(NA_real_, nrow(stat))
   for (q in unique(quantiles)) {
     qindex <- if (is.na(q)) is.na(quantiles) else (!is.na(quantiles) & quantiles == q)
-    # one ratio per file (it is repeated for each population)
-    files <- !duplicated(stat$time[qindex])
-    ratio <- stats::median(stat$opp_evt_ratio[qindex][files], na.rm = TRUE)
+    ratio <- cruise_opp_evt_ratio(stat[qindex, , drop = FALSE])
     factors <- get_abundance_calibration(
       cruisename, inst = inst, opp_evt_ratio = ratio, calib = calib,
       exponents = exponents, model = model, hot_laser = hot_laser

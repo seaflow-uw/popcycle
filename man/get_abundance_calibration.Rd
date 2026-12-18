@@ -19,7 +19,8 @@ get_abundance_calibration(
 
 \item{inst}{Instrument serial. If NULL, read from the calibration table.}
 
-\item{opp_evt_ratio}{Cruise-median OPP/EVT ratio of the data. Needed for
+\item{opp_evt_ratio}{Cruise-median OPP/EVT ratio of the data, over unflagged
+files (flag == 0) as for the calibration table. Needed for
 cruises not in the calibration table; for cruises in the table it is only
 compared with the ratio the table was derived from.}
 

@@ -349,7 +349,10 @@ create_meta <- function(db, quantile) {
 #' @param time_expr Time expression passed to lubridate::floor_date to group datetimes
 #'   before calculating volumes. If NULL volumes are returned at their original time
 #'   resolution.
-#' @param median_opp_evt_ratio Fixed ratio to use.
+#' @param median_opp_evt_ratio Fixed ratio to use. If NULL, the median of the
+#'   per-file ratios of unflagged files (flag == 0) when meta has a flag column
+#'   and at least one unflagged file, as for the abundance calibration table,
+#'   otherwise of all files.
 #' @param exponents Optional named numeric vector of OPP/EVT exponents b by
 #'   population (e.g. from get_abundance_calibration()). For each population a
 #'   column \code{volume_virtualcore_<pop>} = volume * r_c * (r_f / r_c)^b is added,
@@ -357,12 +360,19 @@ create_meta <- function(db, quantile) {
 #' @return A tibble of sample and virtual core volumes.
 #' @export
 create_volume_table <- function(meta, time_expr = "1 hour", median_opp_evt_ratio = NULL, exponents = NULL) {
-  meta <- meta %>% dplyr::select(date, volume, opp_evt_ratio)
   if (is.null(median_opp_evt_ratio)) {
-    ratio <- median(meta$opp_evt_ratio)
+    files <- rep(TRUE, nrow(meta))
+    if ("flag" %in% names(meta)) {
+      clean <- !is.na(meta$flag) & as.character(meta$flag) == "0"
+      if (any(clean)) {
+        files <- clean
+      }
+    }
+    ratio <- median(meta$opp_evt_ratio[files])
   } else {
     ratio <- median_opp_evt_ratio
   }
+  meta <- meta %>% dplyr::select(date, volume, opp_evt_ratio)
   meta$volume_virtualcore <- meta$volume * ratio
   meta$volume_virtualcore_by_file <- meta$volume * meta$opp_evt_ratio
   if (!is.null(exponents)) {
