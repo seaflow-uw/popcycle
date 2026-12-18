@@ -251,7 +251,7 @@ cmap_convert <- function(path.to.dbs, meta, path, version) {
                           climatology="",
                           cruise_names = list.cruises)
                           
-    readr::write_csv(dataset_metadata, path=paste0(path,"/SeaFlow_dataset_metadata_", version,".csv"))
+    readr::write_csv(dataset_metadata, file=paste0(path,"/SeaFlow_dataset_metadata_", version,".csv"))
     
     var_keywords <- c("",
                 rep(paste("abundance,concentration,count", core, list.cruises, sep=","),4),
@@ -273,6 +273,6 @@ cmap_convert <- function(path.to.dbs, meta, path, version) {
                           var_keywords,
                           var_comment)
 
-    readr::write_csv(vars_metadata, path=paste0(path,"/SeaFlow_vars_metadata_", version,".csv"))
+    readr::write_csv(vars_metadata, file=paste0(path,"/SeaFlow_vars_metadata_", version,".csv"))
 
 }    
