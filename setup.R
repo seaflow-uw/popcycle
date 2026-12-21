@@ -1,42 +1,53 @@
 #!/usr/bin/env Rscript
 # To install to a non-default library location, set the environment variable
-# R_LIBS_USER. Set Ncpus option to devtools::install with environment
-# variable INSTALL_NCPUS. If not set Ncpus will default to 4.
-
-ncpus <- as.numeric(Sys.getenv("INSTALL_NCPUS"))
-if (is.na(ncpus)) {
-  ncpus <- 4
-}
+# R_LIBS_USER.
 
 deps_only <- as.logical(Sys.getenv("DEPS_ONLY"))
 if (is.na(deps_only)) {
   deps_only <- FALSE
 }
 
-print(paste("Ncpus =", ncpus))
 print(paste("Only install dependencies =", deps_only))
 
-# Install remotes
-if (!requireNamespace("remotes", quietly=TRUE)) {
-  install.packages("remotes", repos='http://cran.us.r-project.org')
+# Keep configured HTTPS mirrors, including binary repositories in Docker.
+repos <- getOption("repos")
+if (!isTRUE(startsWith(repos["CRAN"], "https://"))) {
+  repos["CRAN"] <- "https://cloud.r-project.org"
+}
+options(repos = repos)
+
+missing_packages <- function(packages) {
+  packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
 }
 
-# Install devtools
-if (!requireNamespace("devtools", quietly=TRUE)) {
-  install.packages("devtools", repos='http://cran.R-project.org')
+# Installers can report failures as warnings and still return successfully.
+check_packages <- function(packages) {
+  missing <- missing_packages(packages)
+  if (length(missing)) {
+    stop("Could not load required packages: ", paste(missing, collapse = ", "))
+  }
 }
 
-# Install BiocManager
-if (!requireNamespace("BiocManager", quietly=TRUE)) {
-  install.packages("BiocManager", repos='http://cran.R-project.org')
+bootstrap <- c("remotes", "devtools", "BiocManager")
+missing <- missing_packages(bootstrap)
+if (length(missing)) {
+  install.packages(missing)
+  check_packages(missing)
 }
 
-# Install flowCore and flowDensity separately with biocManger because it may fail
-# when only using devtools::install to install bioconductor deps.
-if (deps_only) {
-  BiocManager::install(c("flowCore", "flowDensity"), update = FALSE, ask = FALSE)
-  devtools::install_deps(dependencies=TRUE, upgrade=FALSE)
-} else {
-  BiocManager::install(c("flowCore", "flowDensity"), update = FALSE, ask = FALSE)
-  devtools::install(dependencies=TRUE, upgrade=FALSE)
+# Install Bioconductor packages separately because devtools may fail to resolve them.
+bioc <- c("flowCore", "flowDensity")
+BiocManager::install(bioc, update = FALSE, ask = FALSE)
+check_packages(bioc)
+
+install <- if (deps_only) devtools::install_deps else devtools::install
+install(dependencies = TRUE, upgrade = FALSE)
+
+fields <- c("Depends", "Imports", "LinkingTo", "Suggests")
+description <- read.dcf("DESCRIPTION", fields = c("Package", fields))
+package <- description[1, "Package"]
+dependencies <- tools::package_dependencies(package, db = description, which = fields)
+check_packages(dependencies[[package]])
+if (!deps_only) {
+  check_packages(package)
 }

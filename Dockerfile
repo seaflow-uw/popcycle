@@ -29,7 +29,6 @@ COPY DESCRIPTION_docker DESCRIPTION
 COPY setup.R setup.R
 
 ARG DEPS_ONLY=TRUE
-ARG INSTALL_NCPUS=2
 RUN Rscript setup.R
 
 # Install the package itself
