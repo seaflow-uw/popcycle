@@ -265,6 +265,14 @@ test_that("Volume table creation", {
   expect_equal(hourly$volume_virtualcore_picoeuk,
                c(sum(volumes$volume_virtualcore_picoeuk[1:2]), sum(volumes$volume_virtualcore_picoeuk[3:4])))
   expect_error(popcycle::create_volume_table(meta, exponents=c(0.5)), "named")
+
+  # Cruise-median ratio of unflagged files only (as create_meta() returns a flag factor)
+  meta$flag <- factor(c(0, 1, 0, 1))
+  volumes <- popcycle::create_volume_table(meta, time_expr=NULL)
+  expect_equal(volumes$volume_virtualcore, meta$volume * 0.02)
+  meta$flag <- factor(c(1, 1, 1, 1))
+  volumes <- popcycle::create_volume_table(meta, time_expr=NULL)
+  expect_equal(volumes$volume_virtualcore, meta$volume * 0.025)
 })
 
 test_that("Abundance calculation", {

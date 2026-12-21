@@ -316,6 +316,26 @@ test_that("Stat table abundance calibration", {
   # abundance SE follows the abundance
   i <- got$pop != "croco"
   expect_equal(got$abundance_se[i], got$abundance[i] * 0.1)
+
+  # the cruise OPP/EVT ratio is the median of unflagged files only: flagged
+  # files with a low ratio change neither the warning nor the abundance
+  s25 <- stat[stat$quantile == 2.5, ]
+  s25$flag <- 0
+  bad <- s25[s25$time %in% 1:2, ]
+  bad$time <- bad$time + 3
+  bad$opp_evt_ratio <- 1e-5
+  bad$flag <- 1
+  flagged <- rbind(s25, bad)
+  expect_silent(got_f <- suppressMessages(stat_calibration(flagged, "C1", calib = t$calib, exponents = t$exponents,
+                                                           model = t$model, hot_laser = t$hot_laser)))
+  i <- got_f$time %in% 1:3
+  want <- got[got$quantile == 2.5, ]
+  expect_equal(got_f$abundance[i], want$abundance[match(paste(got_f$time[i], got_f$pop[i]),
+                                                       paste(want$time, want$pop))])
+  # all files are used when none is unflagged
+  flagged$flag <- 1
+  expect_warning(suppressMessages(stat_calibration(flagged, "C1", calib = t$calib, exponents = t$exponents,
+                                                   model = t$model, hot_laser = t$hot_laser)), "differs")
 })
 
 test_that("Clean stat table uses quantile 2.5 by default, with calibrated abundance", {

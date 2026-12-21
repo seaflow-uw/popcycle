@@ -18,7 +18,10 @@ create_volume_table(
 before calculating volumes. If NULL volumes are returned at their original time
 resolution.}
 
-\item{median_opp_evt_ratio}{Fixed ratio to use.}
+\item{median_opp_evt_ratio}{Fixed ratio to use. If NULL, the median of the
+per-file ratios of unflagged files (flag == 0) when meta has a flag column
+and at least one unflagged file, as for the abundance calibration table,
+otherwise of all files.}
 
 \item{exponents}{Optional named numeric vector of OPP/EVT exponents b by
 population (e.g. from get_abundance_calibration()). For each population a

@@ -40,7 +40,10 @@ to prochloro, synecho and picoeuk. For each file, quantile and population:
 \code{abundance = a * n_count / (1000 * r_c * flow_rate * file_duration / 60) * (r_f / r_c)^-b}
 
 where \code{r_f} is the file OPP/EVT ratio and \code{r_c} the median of the
-per-file ratios for that quantile (as in get_stat_table()). Note that the
+per-file ratios for that quantile. When the stat table has a flag column,
+\code{r_c} is the median over unflagged files (flag == 0), as for the
+calibration table, so it does not change when flagged files are removed
+afterwards (get_stat_table() uses all files). Note that the
 uncalibrated Prochlorococcus abundance of get_stat_table() uses the per-file
 ratio; the calibrated one uses r_c with the exponent b (b close to 1 is close
 to per-file). \code{abundance_se} is recomputed. Other populations are not changed.
