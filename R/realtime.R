@@ -1,8 +1,7 @@
 
-#' Create a metadata tibble for one quantile appopriate for realtime analysis
+#' Create realtime metadata using OPP counts and ratios from the 2.5% quantile
 #'
 #' @param db popcycle database file.
-#' @param quantile OPP filtering quantile to use.
 #' @param volume Use a constant volume value, overriding any calculated values.
 #' @return A tibble of realtime SFL and OPP table data
 #' @export
@@ -55,12 +54,13 @@ write_realtime_meta_tsdata <- function(meta, project, outfile, filetype = "SeaFl
 #' Create a population data tibble for one quantile from the VCT
 #'
 #' @param db popcycle database file.
-#' @param quantile OPP filtering quantile to use.
+#' @param quantile OPP filtering quantile to use. Defaults to the abundance calibration quantile.
 #' @param correction Abundance correction value.
 #' @param virtualcore_volume Use a constant virtualcore volume value.
 #' @return A tibble of realtime population data
 #' @export
-create_realtime_bio <- function(db, quantile, correction = NULL, virtualcore_volume = NULL) {
+create_realtime_bio <- function(db, quantile = ABUNDANCE_CALIB_QUANTILE,
+                                correction = NULL, virtualcore_volume = NULL) {
   bio <- tibble::as_tibble(popcycle::get_stat_table(db)) %>%
     dplyr::mutate(date = lubridate::ymd_hms(time)) %>%
     dplyr::filter(quantile == .env[["quantile"]]) %>%

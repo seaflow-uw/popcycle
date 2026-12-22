@@ -26,6 +26,16 @@ test_that("Filter EVT files, one filter ID", {
     arrange(file_id, quantile)
   expect_equal(opp_table, opp_table_expected)
 
+  # Both opp2 and realtime metadata should use the 2.5% OPP quantile.
+  expected <- opp_table_expected %>%
+    filter(quantile == 2.5) %>%
+    select(date, opp_count, opp_evt_ratio) %>%
+    arrange(date)
+  opp2 <- get_opp2_table(x$db.bare, file_flag_filter = FALSE)
+  meta <- create_realtime_meta(x$db.bare)
+  expect_equal(opp2 %>% select(all_of(names(expected))) %>% arrange(date), expected)
+  expect_equal(meta %>% select(all_of(names(expected))) %>% arrange(date), expected)
+
   # Then check that correct OPP files actually exist
   on_disk_files_expected <- c(
     "2014-07-04T00-00-00+00-00.1H.opp.parquet",

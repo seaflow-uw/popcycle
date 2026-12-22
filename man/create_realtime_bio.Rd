@@ -4,12 +4,17 @@
 \alias{create_realtime_bio}
 \title{Create a population data tibble for one quantile from the VCT}
 \usage{
-create_realtime_bio(db, quantile, correction = NULL, virtualcore_volume = NULL)
+create_realtime_bio(
+  db,
+  quantile = ABUNDANCE_CALIB_QUANTILE,
+  correction = NULL,
+  virtualcore_volume = NULL
+)
 }
 \arguments{
 \item{db}{popcycle database file.}
 
-\item{quantile}{OPP filtering quantile to use.}
+\item{quantile}{OPP filtering quantile to use. Defaults to the abundance calibration quantile.}
 
 \item{correction}{Abundance correction value.}
 

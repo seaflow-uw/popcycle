@@ -416,12 +416,13 @@ filter_3min_evt <- function(x, y, filter_params, enforce_all_quantiles = TRUE,
     filter_id = filter_id_
   )
   # Prepare data for opp2 table
+  opp2_index <- match(ABUNDANCE_CALIB_QUANTILE, QUANTILES)
   opp2_stats <- tibble::tibble(
     file_id = as.character(plan$file_id[1]),
     all_count = all_count,
     evt_count = evt_count,
-    opp_count = opp_counts[2],  # only keep 50% quantile for opp2 table
-    opp_evt_ratio = opp_evt_ratios[2],  # only keep 50% quantile for opp2 table
+    opp_count = opp_counts[opp2_index],
+    opp_evt_ratio = opp_evt_ratios[opp2_index],
     noise_count = noise_count,
     saturated_count = saturated_count,
     filter_id = filter_id_,
